@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robotics Control Primitives</title>
+<meta name="description" content="Minimal Python skeletons for robot control: a real-time MuJoCo control loop and a parameterized CVXPY/OSQP quadratic program.">
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161b22; --panel-2:#1c232d; --line:#2a323d;
+    --text:#e6e9ee; --muted:#9aa4b2; --accent:#4fd1a5; --accent-2:#7aa2ff; --warn:#f2b866;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    --sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans)}
+  a{color:var(--accent-2);text-decoration:none} a:hover{text-decoration:underline}
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+
+  nav{position:sticky;top:0;z-index:10;background:rgba(14,17,22,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;align-items:center;gap:24px;height:56px}
+  nav .brand{font-family:var(--mono);font-weight:600;color:var(--text)}
+  nav .brand span{color:var(--accent)}
+  nav .links{display:flex;gap:18px;margin-left:auto;font-size:14px}
+  nav .links a{color:var(--muted)} nav .links a:hover{color:var(--text);text-decoration:none}
+  @media (max-width:720px){nav .links a:not(.gh){display:none}}
+
+  header{padding:88px 0 56px;border-bottom:1px solid var(--line);
+    background:radial-gradient(900px 400px at 85% -10%,rgba(79,209,165,.12),transparent 60%),
+               radial-gradient(700px 360px at 0% 0%,rgba(122,162,255,.10),transparent 60%)}
+  .eyebrow{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+  h1{font-size:clamp(34px,5vw,52px);line-height:1.1;margin:12px 0 18px;letter-spacing:-.02em}
+  .lead{font-size:19px;color:var(--muted);max-width:680px;margin:0 0 30px}
+  .btns{display:flex;gap:12px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;font-weight:600;font-size:15px;border:1px solid var(--line)}
+  .btn.primary{background:var(--accent);color:#06281d;border-color:var(--accent)}
+  .btn:hover{text-decoration:none;filter:brightness(1.08)}
+  .btn.ghost{color:var(--text);background:var(--panel)}
+
+  section{padding:64px 0;border-bottom:1px solid var(--line)}
+  h2{font-size:28px;margin:0 0 8px;letter-spacing:-.01em}
+  h2 .num{font-family:var(--mono);color:var(--accent);font-size:18px;margin-right:10px}
+  h3{font-size:18px;margin:32px 0 10px}
+  .sub{color:var(--muted);margin:0 0 28px;max-width:720px}
+  p{margin:0 0 14px}
+  code{font-family:var(--mono);font-size:.9em;background:var(--panel-2);padding:2px 6px;border-radius:4px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px}
+  .card .file{font-family:var(--mono);font-size:13px;color:var(--accent)}
+  .card h3{margin:6px 0 10px}
+  .card p{color:var(--muted);font-size:15px}
+  .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .tag{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  .code{position:relative;background:#0a0d12;border:1px solid var(--line);border-radius:10px;margin:14px 0 20px;overflow:hidden}
+  .code .bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--muted)}
+  .code button{font:inherit;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer}
+  .code button:hover{color:var(--text)}
+  pre{margin:0;padding:16px 18px;overflow-x:auto;font:14px/1.6 var(--mono);color:#d4dbe5}
+  .k{color:#c792ea}.s{color:#c3e88d}.c{color:#6b7787;font-style:italic}.f{color:#82aaff}.n{color:#f78c6c}
+
+  .loop{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0 8px;position:relative}
+  .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;position:relative}
+  .step .l{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.06em}
+  .step b{display:block;margin:4px 0 6px}
+  .step small{color:var(--muted);font-family:var(--mono);font-size:12px;line-height:1.5;display:block}
+  .step:not(:last-child)::after{content:"→";position:absolute;right:-6px;top:50%;transform:translate(50%,-50%);color:var(--accent);font-size:16px;line-height:1;z-index:2;background:var(--bg);padding:2px 0}
+  .loopnote{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:center}
+  @media (max-width:760px){.loop{grid-template-columns:1fr 1fr}.step:nth-child(2)::after{display:none}}
+
+  table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 20px}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
+  td code{white-space:nowrap}
+
+  .math{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 26px;margin:18px 0 24px;font:17px/1.9 "Cambria Math","STIX Two Math","Latin Modern Math",Georgia,serif;overflow-x:auto}
+  .math .row{display:grid;grid-template-columns:110px 1fr;gap:12px;white-space:nowrap}
+  .math .lbl{color:var(--muted);font-family:var(--sans);font-size:15px}
+  .math i{color:var(--accent-2)}
+
+  .callout{border-left:3px solid var(--warn);background:rgba(242,184,102,.07);padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0}
+  .callout strong{color:var(--warn)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:760px){.grid2{grid-template-columns:1fr}}
+  ul.check{list-style:none;padding:0;margin:0}
+  ul.check li{padding:6px 0 6px 28px;position:relative;color:var(--muted)}
+  ul.check li::before{content:"";position:absolute;left:0;top:12px;width:14px;height:14px;border:1.5px solid var(--line);border-radius:4px}
+  ul.dot li{margin:6px 0;color:var(--muted)} ul.dot li b{color:var(--text)}
+
+  footer{padding:40px 0 60px;color:var(--muted);font-size:14px}
+  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#top">robotics-control-<span>primitives</span></a>
+    <div class="links">
+      <a href="#mujoco">MuJoCo loop</a>
+      <a href="#qp">QP solver</a>
+      <a href="#filter">Safety filter</a>
+      <a href="#install">Install</a>
+      <a class="gh" href="https://github.com/raj-abhishek-barad/robotics-control-primitives">GitHub ↗</a>
+    </div>
+  </div>
+</nav>
+
+<header id="top">
+  <div class="wrap">
+    <div class="eyebrow">Python · MuJoCo · CVXPY · OSQP</div>
+    <h1>Robotics Control Primitives</h1>
+    <p class="lead">Minimal, readable skeletons for writing robot controllers. They handle the simulation loop and the optimization setup, so you can focus on the control law.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/raj-abhishek-barad/robotics-control-primitives">View on GitHub</a>
+      <a class="btn ghost" href="#install">Get started</a>
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>What's inside</h2>
+    <p class="sub">Two small, self-contained classes. Each has one clear extension point.</p>
+    <div class="cards">
+      <div class="card">
+        <div class="file">mujoco_skeleton.py</div>
+        <h3>MuJoCoControllerSkeleton</h3>
+        <p>A real-time sense → compute → actuate loop. The mass matrix, bias forces and end-effector Jacobians are extracted for you every step.</p>
+        <div class="tags"><span class="tag">M(q)</span><span class="tag">C(q,q̇)q̇ + g(q)</span><span class="tag">J<sub>p</sub>, J<sub>r</sub></span><span class="tag">passive viewer</span></div>
+      </div>
+      <div class="card">
+        <div class="file">cvxpy_skeleton.py</div>
+        <h3>CVXPYControllerSkeleton</h3>
+        <p>A parameterized quadratic program, compiled once and re-solved each control step with OSQP and warm starting.</p>
+        <div class="tags"><span class="tag">cp.Parameter</span><span class="tag">DPP</span><span class="tag">OSQP</span><span class="tag">warm start</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="mujoco">
+  <div class="wrap">
+    <h2><span class="num">01</span>MuJoCo controller skeleton</h2>
+    <p class="sub">Every step of <code>run()</code> goes through the same four stages and stays paced to <code>model.opt.timestep</code>.</p>
+
+    <div class="loop">
+      <div class="step"><span class="l">A · SENSE</span><b>get_state_and_dynamics()</b><small>q, dq, M, bias,<br>ee_pos, jacp, jacr</small></div>
+      <div class="step"><span class="l">B · COMPUTE</span><b>compute_control(...)</b><small>your controller<br>→ u ∈ ℝ<sup>nu</sup></small></div>
+      <div class="step"><span class="l">C · ACTUATE</span><b>data.ctrl = u</b><small>mj_step()<br>viewer.sync()</small></div>
+      <div class="step"><span class="l">D · PACE</span><b>sleep(dt)</b><small>real-time<br>playback</small></div>
+    </div>
+    <p class="loopnote">↺ repeats until the viewer closes or <code>duration</code> elapses</p>
+
+    <h3>State and dynamics returned each step</h3>
+    <table>
+      <thead><tr><th>Symbol</th><th>Shape</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>q</code></td><td><code>(nq,)</code></td><td>Joint positions</td></tr>
+        <tr><td><code>dq</code></td><td><code>(nv,)</code></td><td>Joint velocities</td></tr>
+        <tr><td><code>M</code></td><td><code>(nv, nv)</code></td><td>Joint-space mass matrix M(q)</td></tr>
+        <tr><td><code>bias</code></td><td><code>(nv,)</code></td><td>Coriolis, centrifugal and gravity terms, C(q,q̇)q̇ + g(q)</td></tr>
+        <tr><td><code>ee_pos</code></td><td><code>(3,)</code></td><td>World position of the chosen site</td></tr>
+        <tr><td><code>jacp</code>, <code>jacr</code></td><td><code>(3, nv)</code></td><td>Translational and rotational site Jacobians</td></tr>
+      </tbody>
+    </table>
+
+    <h3>Quick start</h3>
+    <div class="code"><div class="bar"><span>python</span><button data-copy>Copy</button></div>
+<pre><span class="k">import</span> numpy <span class="k">as</span> np
+<span class="k">from</span> mujoco_skeleton <span class="k">import</span> MuJoCoControllerSkeleton
+
+sim = MuJoCoControllerSkeleton(<span class="s">"path/to/model.xml"</span>, site_name=<span class="s">"attachment_site"</span>)
+sim.<span class="f">reset</span>(q_init=np.<span class="f">zeros</span>(<span class="n">7</span>))
+sim.<span class="f">run</span>(duration=<span class="n">5.0</span>)   <span class="c"># default stub = gravity/Coriolis compensation</span></pre></div>
+
+    <h3>Write your own controller</h3>
+    <p>Subclass the skeleton and override <code>compute_control</code>. This example is a computed-torque PD controller in joint space:</p>
+    <div class="code"><div class="bar"><span>python</span><button data-copy>Copy</button></div>
+<pre><span class="k">class</span> <span class="f">PDController</span>(MuJoCoControllerSkeleton):
+    <span class="k">def</span> <span class="f">__init__</span>(self, xml_path, site_name, q_des, kp=<span class="n">100.0</span>, kd=<span class="n">20.0</span>):
+        <span class="f">super</span>().<span class="f">__init__</span>(xml_path, site_name)
+        self.q_des, self.kp, self.kd = q_des, kp, kd
+
+    <span class="k">def</span> <span class="f">compute_control</span>(self, q, dq, M, bias, ee_pos, jacp, jacr):
+        n = self.nu
+        ddq_des = self.kp * (self.q_des - q[:n]) - self.kd * dq[:n]
+        <span class="k">return</span> M[:n, :n] @ ddq_des + bias[:n]   <span class="c"># τ = M q̈_des + C q̇ + g</span></pre></div>
+    <p style="color:var(--muted);font-size:14px">The <code>[:nu]</code> slicing assumes the first <code>nu</code> DOFs are driven by <code>&lt;motor&gt;</code> actuators with unit gear. If your model is different, map torques through your actuator layout.</p>
+  </div>
+</section>
+
+<section id="qp">
+  <div class="wrap">
+    <h2><span class="num">02</span>CVXPY QP skeleton</h2>
+    <p class="sub">Finds the control input closest to a reference command that satisfies linear constraints and box limits.</p>
+
+    <div class="math">
+      <div class="row"><span class="lbl">minimize</span><span>‖ <i>u</i> − <i>u</i><sub>ref</sub> ‖<sub>2</sub><sup>2</sup></span></div>
+      <div class="row"><span class="lbl">subject to</span><span><i>A</i> <i>u</i> ≥ <i>b</i></span></div>
+      <div class="row"><span class="lbl"></span><span><i>u</i><sub>min</sub> ≤ <i>u</i> ≤ <i>u</i><sub>max</sub></span></div>
+    </div>
+
+    <div class="grid2">
+      <div>
+        <h3 style="margin-top:0">Why it's fast</h3>
+        <ul class="dot">
+          <li><b>Parameters, not rebuilds.</b> <code>u_ref</code>, <code>A</code> and <code>b</code> are <code>cp.Parameter</code>s, so CVXPY caches the canonicalization after the first solve.</li>
+          <li><b>Warm-started OSQP.</b> Consecutive control steps reuse the previous solution.</li>
+          <li><b>Fallback for infeasible problems.</b> A non-optimal status returns a fallback command. There is a <code>TODO</code> to replace it with one that is safe for your system.</li>
+        </ul>
+      </div>
+      <div>
+        <h3 style="margin-top:0">Run the example</h3>
+        <div class="code" style="margin-top:0"><div class="bar"><span>shell</span><button data-copy>Copy</button></div>
+<pre>python cvxpy_skeleton.py
+<span class="c"># Optimal u: [2. 5.]</span></pre></div>
+        <p style="color:var(--muted);font-size:15px">With <code>u_ref = [5, 5]</code> and the constraint <code>u[0] ≤ 2</code>, the solver clips only the first component.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="filter">
+  <div class="wrap">
+    <h2><span class="num">03</span>Together: a QP safety filter</h2>
+    <p class="sub">Put the QP between a nominal controller and the actuators. It changes the command only when that command would break a constraint.</p>
+    <div class="code"><div class="bar"><span>python</span><button data-copy>Copy</button></div>
+<pre><span class="k">from</span> cvxpy_skeleton <span class="k">import</span> CVXPYControllerSkeleton
+
+<span class="k">class</span> <span class="f">SafePDController</span>(PDController):
+    <span class="k">def</span> <span class="f">__init__</span>(self, *args, tau_max=<span class="n">20.0</span>, **kwargs):
+        <span class="f">super</span>().<span class="f">__init__</span>(*args, **kwargs)
+        lim = np.<span class="f">full</span>(self.nu, tau_max)
+        self.qp = CVXPYControllerSkeleton(n_u=self.nu, n_ineq=<span class="n">1</span>, u_min=-lim, u_max=lim)
+
+    <span class="k">def</span> <span class="f">compute_control</span>(self, q, dq, M, bias, ee_pos, jacp, jacr):
+        tau_ref = <span class="f">super</span>().<span class="f">compute_control</span>(q, dq, M, bias, ee_pos, jacp, jacr)
+        <span class="c"># placeholder row 0·u ≥ −1 (always satisfied) — replace with a CBF constraint</span>
+        A = np.<span class="f">zeros</span>((<span class="n">1</span>, self.nu)); b = np.<span class="f">array</span>([<span class="n">-1.0</span>])
+        <span class="k">return</span> self.qp.<span class="f">solve</span>(tau_ref, A, b)</pre></div>
+    <p>For a <b>control barrier function</b> filter, write ḣ(x,u) + α·h(x) ≥ 0 so that it is linear in <i>u</i>. That gives you a row of <code>A</code> and an entry of <code>b</code>, which you rebuild each step from the state, <code>M</code>, <code>bias</code> and the Jacobians.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Installation</h2>
+    <div class="code"><div class="bar"><span>shell</span><button data-copy>Copy</button></div>
+<pre>git clone https://github.com/raj-abhishek-barad/robotics-control-primitives.git
+cd robotics-control-primitives
+pip install numpy cvxpy <span class="s">"mujoco&gt;=3.0,&lt;3.10"</span></pre></div>
+    <div class="callout">
+      <strong>MuJoCo ≥ 3.10:</strong> <code>MjData.qM</code> was removed and the <code>mj_fullM</code> signature changed. If you're on a newer version, including 4.x, change the mass-matrix line in <code>get_state_and_dynamics()</code> to
+      <code>mujoco.mj_fullM(self.model, self.data, self.M)</code>.
+    </div>
+    <p style="color:var(--muted);font-size:15px">Need a robot model? <a href="https://github.com/google-deepmind/mujoco_menagerie">MuJoCo Menagerie</a> has ready-to-use MJCF models, including the Franka Emika Panda.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap grid2">
+    <div>
+      <h2>Design principles</h2>
+      <ul class="dot">
+        <li><b>No allocations or string lookups in the hot loop.</b> IDs and buffers are created in <code>__init__</code>.</li>
+        <li><b>Compile once, solve many times.</b> Only the parameter values change between solves.</li>
+        <li><b>One extension point per file.</b> Override <code>compute_control</code>, or edit the objective and constraints.</li>
+        <li><b>Copies at the boundary.</b> Controller code can't accidentally change the simulator's buffers.</li>
+      </ul>
+    </div>
+    <div>
+      <h2>Roadmap</h2>
+      <ul class="check">
+        <li>Operational-space control (OSC) example</li>
+        <li>CBF safety filter (joint limits, obstacles)</li>
+        <li>Linear MPC skeleton (horizon QP)</li>
+        <li><code>requirements.txt</code> and a sample MJCF model</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>Robotics Control Primitives · by <a href="https://github.com/raj-abhishek-barad">raj-abhishek-barad</a></span>
+    <span>Contributions welcome on <a href="https://github.com/raj-abhishek-barad/robotics-control-primitives">GitHub</a></span>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.closest('.code').querySelector('pre').innerText;
+      var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {});
+      } else {
+        var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
+        ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove();
+      }
+    });
+  });
+</script>
+</body>
+</html>
