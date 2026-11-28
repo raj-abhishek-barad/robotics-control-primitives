@@ -183,7 +183,3 @@ To turn this into a **control barrier function (CBF)** filter, write the barrier
 ## Contributing
 
 Issues and pull requests are welcome, especially new primitives that follow the same pattern: small, self-contained and easy to extend.
-
-## License
-
-No license has been chosen yet. Until one is added, default copyright applies. Consider adding an `MIT` or `BSD-3-Clause` `LICENSE` file if you want others to reuse the code.
