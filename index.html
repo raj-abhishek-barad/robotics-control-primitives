@@ -3,306 +3,885 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Robotics Control Primitives</title>
-<meta name="description" content="Minimal Python skeletons for robot control: a real-time MuJoCo control loop and a parameterized CVXPY/OSQP quadratic program.">
+<title>MuJoCo + CVXPY Cheat Sheet · Robotics Control Primitives</title>
+<meta name="description" content="Quick syntax reference for MuJoCo (Python bindings) and CVXPY, with robotics control recipes.">
 <style>
-  :root{
-    --bg:#0e1116; --panel:#161b22; --panel-2:#1c232d; --line:#2a323d;
-    --text:#e6e9ee; --muted:#9aa4b2; --accent:#4fd1a5; --accent-2:#7aa2ff; --warn:#f2b866;
-    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
-    --sans: Inter, "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 var(--sans)}
-  a{color:var(--accent-2);text-decoration:none} a:hover{text-decoration:underline}
-  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+:root{
+  --bg:#0d1117;--panel:#151b23;--panel2:#1b222c;--line:#29313c;--text:#e6e9ee;--muted:#949eab;
+  --mj:#4fd1a5;--cp:#7aa2ff;--rc:#f2b866;--accent:var(--mj);
+  --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  --sans:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 var(--sans)}
+a{color:var(--cp);text-decoration:none} a:hover{text-decoration:underline}
+code{font-family:var(--mono)}
 
-  nav{position:sticky;top:0;z-index:10;background:rgba(14,17,22,.85);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-  nav .wrap{display:flex;align-items:center;gap:24px;height:56px}
-  nav .brand{font-family:var(--mono);font-weight:600;color:var(--text)}
-  nav .brand span{color:var(--accent)}
-  nav .links{display:flex;gap:18px;margin-left:auto;font-size:14px}
-  nav .links a{color:var(--muted)} nav .links a:hover{color:var(--text);text-decoration:none}
-  @media (max-width:720px){nav .links a:not(.gh){display:none}}
+.top{position:sticky;top:0;z-index:20;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .row{display:flex;align-items:center;gap:16px;padding:12px 24px;max-width:1500px;margin:0 auto;flex-wrap:wrap}
+.brand{font-family:var(--mono);font-weight:700;font-size:15px;white-space:nowrap;color:var(--text)}
+.brand span{color:var(--mj)} .brand em{color:var(--cp);font-style:normal}
+.tabs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.tabs button{font:600 13px var(--sans);color:var(--muted);background:none;border:0;border-radius:7px;padding:6px 14px;cursor:pointer}
+.tabs button.on{background:var(--panel2);color:var(--text);box-shadow:inset 0 0 0 1px var(--line)}
+.tabs button[data-tab=mujoco].on{color:var(--mj)} .tabs button[data-tab=cvxpy].on{color:var(--cp)} .tabs button[data-tab=recipes].on{color:var(--rc)}
+.search{flex:1;min-width:220px;position:relative}
+.search input{width:100%;font:14px var(--sans);color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 40px 9px 14px;outline:none}
+.search input:focus{border-color:var(--cp)}
+.search kbd{position:absolute;right:10px;top:50%;transform:translateY(-50%);font:12px var(--mono);color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 6px}
+.gh{font-size:13px;color:var(--muted);white-space:nowrap}
 
-  header{padding:88px 0 56px;border-bottom:1px solid var(--line);
-    background:radial-gradient(900px 400px at 85% -10%,rgba(79,209,165,.12),transparent 60%),
-               radial-gradient(700px 360px at 0% 0%,rgba(122,162,255,.10),transparent 60%)}
-  .eyebrow{font-family:var(--mono);font-size:13px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
-  h1{font-size:clamp(34px,5vw,52px);line-height:1.1;margin:12px 0 18px;letter-spacing:-.02em}
-  .lead{font-size:19px;color:var(--muted);max-width:680px;margin:0 0 30px}
-  .btns{display:flex;gap:12px;flex-wrap:wrap}
-  .btn{display:inline-flex;align-items:center;gap:8px;padding:10px 18px;border-radius:8px;font-weight:600;font-size:15px;border:1px solid var(--line)}
-  .btn.primary{background:var(--accent);color:#06281d;border-color:var(--accent)}
-  .btn:hover{text-decoration:none;filter:brightness(1.08)}
-  .btn.ghost{color:var(--text);background:var(--panel)}
+.layout{display:grid;grid-template-columns:220px 1fr;gap:28px;max-width:1500px;margin:0 auto;padding:24px}
+nav.toc{position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;font-size:14px}
+.toc-group{margin-bottom:18px}
+.toc-h{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.toc-group[data-tab=mujoco] .toc-h{color:var(--mj)} .toc-group[data-tab=cvxpy] .toc-h{color:var(--cp)} .toc-group[data-tab=recipes] .toc-h{color:var(--rc)}
+nav.toc a{display:block;color:var(--muted);padding:3px 0 3px 10px;border-left:2px solid var(--line)}
+nav.toc a:hover{color:var(--text);text-decoration:none;border-left-color:var(--muted)}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr);padding:16px} nav.toc{display:none}}
 
-  section{padding:64px 0;border-bottom:1px solid var(--line)}
-  h2{font-size:28px;margin:0 0 8px;letter-spacing:-.01em}
-  h2 .num{font-family:var(--mono);color:var(--accent);font-size:18px;margin-right:10px}
-  h3{font-size:18px;margin:32px 0 10px}
-  .sub{color:var(--muted);margin:0 0 28px;max-width:720px}
-  p{margin:0 0 14px}
-  code{font-family:var(--mono);font-size:.9em;background:var(--panel-2);padding:2px 6px;border-radius:4px}
+.intro{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:28px;color:var(--muted);font-size:14px}
+.intro b{color:var(--text)}
+.intro .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px}
 
-  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
-  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px}
-  .card .file{font-family:var(--mono);font-size:13px;color:var(--accent)}
-  .card h3{margin:6px 0 10px}
-  .card p{color:var(--muted);font-size:15px}
-  .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
-  .tag{font-family:var(--mono);font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+.sec{margin-bottom:36px}
+.sec h2{font-size:20px;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.pill{font:600 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;border-radius:999px;padding:2px 9px;border:1px solid}
+.pill-mujoco{color:var(--mj);border-color:rgba(79,209,165,.4)} .pill-cvxpy{color:var(--cp);border-color:rgba(122,162,255,.4)} .pill-recipes{color:var(--rc);border-color:rgba(242,184,102,.4)}
+.grid{columns:2 430px;column-gap:16px}
+main{min-width:0}
+.card{break-inside:avoid;background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:0 0 16px;overflow:hidden}
+.card header{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line)}
+.card h3{font-size:14px;margin:0;font-weight:600}
+.copy{font:12px var(--mono);color:var(--muted);background:none;border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer}
+.copy:hover{color:var(--text)} .copy.ok{color:var(--mj);border-color:var(--mj)}
+.card pre{margin:0;padding:12px 14px;overflow-x:auto;background:#0a0e13;font:13px/1.6 var(--mono);color:#d5dce6}
+.note{margin:0;padding:9px 14px;font-size:13px;color:var(--muted);border-top:1px solid var(--line);background:rgba(242,184,102,.04)}
+.note::before{content:"⚑ ";color:var(--rc)}
+.note code{font-size:12px;background:var(--panel2);padding:1px 5px;border-radius:4px;color:var(--text)}
+.hidden{display:none!important}
+.empty{color:var(--muted);text-align:center;padding:60px 0}
+mark{background:rgba(122,162,255,.25);color:inherit;border-radius:2px}
+footer{max-width:1500px;margin:0 auto;padding:10px 24px 50px;color:var(--muted);font-size:13px;border-top:1px solid var(--line)}
 
-  .code{position:relative;background:#0a0d12;border:1px solid var(--line);border-radius:10px;margin:14px 0 20px;overflow:hidden}
-  .code .bar{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--muted)}
-  .code button{font:inherit;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:6px;padding:2px 10px;cursor:pointer}
-  .code button:hover{color:var(--text)}
-  pre{margin:0;padding:16px 18px;overflow-x:auto;font:14px/1.6 var(--mono);color:#d4dbe5}
-  .k{color:#c792ea}.s{color:#c3e88d}.c{color:#6b7787;font-style:italic}.f{color:#82aaff}.n{color:#f78c6c}
-
-  .loop{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:24px 0 8px;position:relative}
-  .step{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;position:relative}
-  .step .l{font-family:var(--mono);font-size:12px;color:var(--accent);letter-spacing:.06em}
-  .step b{display:block;margin:4px 0 6px}
-  .step small{color:var(--muted);font-family:var(--mono);font-size:12px;line-height:1.5;display:block}
-  .step:not(:last-child)::after{content:"→";position:absolute;right:-6px;top:50%;transform:translate(50%,-50%);color:var(--accent);font-size:16px;line-height:1;z-index:2;background:var(--bg);padding:2px 0}
-  .loopnote{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:center}
-  @media (max-width:760px){.loop{grid-template-columns:1fr 1fr}.step:nth-child(2)::after{display:none}}
-
-  table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 20px}
-  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-  th{color:var(--muted);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.05em}
-  td code{white-space:nowrap}
-
-  .math{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:22px 26px;margin:18px 0 24px;font:17px/1.9 "Cambria Math","STIX Two Math","Latin Modern Math",Georgia,serif;overflow-x:auto}
-  .math .row{display:grid;grid-template-columns:110px 1fr;gap:12px;white-space:nowrap}
-  .math .lbl{color:var(--muted);font-family:var(--sans);font-size:15px}
-  .math i{color:var(--accent-2)}
-
-  .callout{border-left:3px solid var(--warn);background:rgba(242,184,102,.07);padding:14px 18px;border-radius:0 8px 8px 0;margin:18px 0}
-  .callout strong{color:var(--warn)}
-  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
-  @media (max-width:760px){.grid2{grid-template-columns:1fr}}
-  ul.check{list-style:none;padding:0;margin:0}
-  ul.check li{padding:6px 0 6px 28px;position:relative;color:var(--muted)}
-  ul.check li::before{content:"";position:absolute;left:0;top:12px;width:14px;height:14px;border:1.5px solid var(--line);border-radius:4px}
-  ul.dot li{margin:6px 0;color:var(--muted)} ul.dot li b{color:var(--text)}
-
-  footer{padding:40px 0 60px;color:var(--muted);font-size:14px}
-  footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+/* syntax colours */
+.k,.kn,.kd,.kc,.ow{color:#c792ea} .kc{color:#ff9cac}
+.s,.s1,.s2,.sa,.se,.si,.sd{color:#c3e88d}
+.c,.c1,.cm,.ch{color:#6b7787;font-style:italic}
+.mi,.mf,.mh,.mo{color:#f78c6c}
+.nf,.fm{color:#82aaff} .nb,.bp{color:#ffcb6b} .nc{color:#ffcb6b}
+.o{color:#89ddff} .p{color:#a6b0bf}
 </style>
 </head>
 <body>
-
-<nav>
-  <div class="wrap">
-    <a class="brand" href="#top">robotics-control-<span>primitives</span></a>
-    <div class="links">
-      <a href="#mujoco">MuJoCo loop</a>
-      <a href="#qp">QP solver</a>
-      <a href="#filter">Safety filter</a>
-      <a href="#install">Install</a>
-      <a class="gh" href="https://github.com/raj-abhishek-barad/robotics-control-primitives">GitHub ↗</a>
-    </div>
+<div class="top"><div class="row">
+  <a class="brand" href="#">robotics-control-primitives <span>/</span> <em>cheatsheet</em></a>
+  <div class="tabs" role="tablist">
+    <button data-tab="all" class="on">All</button>
+    <button data-tab="mujoco">MuJoCo</button>
+    <button data-tab="cvxpy">CVXPY</button>
+    <button data-tab="recipes">Recipes</button>
   </div>
-</nav>
+  <div class="search"><input id="q" type="search" placeholder="Search syntax… e.g. jacobian, quad_form, keyframe, dual" autocomplete="off"><kbd>/</kbd></div>
+  <a class="gh" href="https://github.com/raj-abhishek-barad/robotics-control-primitives">GitHub ↗</a>
+</div></div>
 
-<header id="top">
-  <div class="wrap">
-    <div class="eyebrow">Python · MuJoCo · CVXPY · OSQP</div>
-    <h1>Robotics Control Primitives</h1>
-    <p class="lead">Minimal, readable skeletons for writing robot controllers. They handle the simulation loop and the optimization setup, so you can focus on the control law.</p>
-    <div class="btns">
-      <a class="btn primary" href="https://github.com/raj-abhishek-barad/robotics-control-primitives">View on GitHub</a>
-      <a class="btn ghost" href="#install">Get started</a>
-    </div>
+<div class="layout">
+<nav class="toc"><div class="toc-group" data-tab="mujoco"><div class="toc-h">MuJoCo</div><a href="#mj-setup">Setup &amp; model info</a><a href="#mj-sim">Simulate</a><a href="#mj-kin">Kinematics</a><a href="#mj-dyn">Dynamics &amp; forces</a></div><div class="toc-group" data-tab="cvxpy"><div class="toc-h">CVXPY</div><a href="#cp-basics">Variables &amp; parameters</a><a href="#cp-atoms">Objectives &amp; atoms</a><a href="#cp-solve">Constraints &amp; solving</a></div><div class="toc-group" data-tab="recipes"><div class="toc-h">Recipes</div><a href="#rc-ctrl">Control laws (NumPy + MuJoCo)</a><a href="#rc-qp">Optimization patterns (CVXPY)</a></div></nav>
+<main>
+  <div class="intro">
+    <b>Quick syntax reference</b> for the MuJoCo Python bindings and CVXPY, plus control recipes that combine them.
+    38 snippets. All except the interactive viewer were run on MuJoCo 3.10 and 4.0.1 with CVXPY 1.9.
+    Press <code>/</code> to search and click <b>Copy</b> to grab a snippet.
+    <div class="legend"><span>Snippets assume <code>import numpy as np, mujoco, cvxpy as cp</code>, plus <code>model</code>, <code>data</code>, <code>sid</code> (a site id) and <code>bid</code> (a body id).</span></div>
   </div>
-</header>
+  <section class="sec" id="mj-setup" data-tab="mujoco">
+  <h2><span class="pill pill-mujoco">MuJoCo</span>Setup &amp; model info</h2>
+  <div class="grid"><article class="card" data-search="load a model setup &amp; model info import mujoco
+model = mujoco.mjmodel.from_xml_path(&quot;robot.xml&quot;)   # static: geometry, params
+data  = mujoco.mjdata(model)                         # dynamic: state, forces
+# model = mujoco.mjmodel.from_xml_string(xml_str)
 
-<section>
-  <div class="wrap">
-    <h2>What's inside</h2>
-    <p class="sub">Two small, self-contained classes. Each has one clear extension point.</p>
-    <div class="cards">
-      <div class="card">
-        <div class="file">mujoco_skeleton.py</div>
-        <h3>MuJoCoControllerSkeleton</h3>
-        <p>A real-time sense → compute → actuate loop. The mass matrix, bias forces and end-effector Jacobians are extracted for you every step.</p>
-        <div class="tags"><span class="tag">M(q)</span><span class="tag">C(q,q̇)q̇ + g(q)</span><span class="tag">J<sub>p</sub>, J<sub>r</sub></span><span class="tag">passive viewer</span></div>
-      </div>
-      <div class="card">
-        <div class="file">cvxpy_skeleton.py</div>
-        <h3>CVXPYControllerSkeleton</h3>
-        <p>A parameterized quadratic program, compiled once and re-solved each control step with OSQP and warm starting.</p>
-        <div class="tags"><span class="tag">cp.Parameter</span><span class="tag">DPP</span><span class="tag">OSQP</span><span class="tag">warm start</span></div>
-      </div>
-    </div>
-  </div>
+model.opt.timestep            # sim step in seconds (default 0.002)
+model.opt.gravity             # [0, 0, -9.81]
+model.opt.integrator = mujoco.mjtintegrator.mjint_implicitfast mjmodel holds what doesn&#x27;t change during a run. mjdata holds everything that does: state, forces, contacts.">
+  <header><h3>Load a model</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">mujoco</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">MjModel</span><span class="o">.</span><span class="n">from_xml_path</span><span class="p">(</span><span class="s2">"robot.xml"</span><span class="p">)</span>   <span class="c1"># static: geometry, params</span>
+<span class="n">data</span>  <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">MjData</span><span class="p">(</span><span class="n">model</span><span class="p">)</span>                         <span class="c1"># dynamic: state, forces</span>
+<span class="c1"># model = mujoco.MjModel.from_xml_string(xml_str)</span>
+
+<span class="n">model</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">timestep</span>            <span class="c1"># sim step in seconds (default 0.002)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">gravity</span>             <span class="c1"># [0, 0, -9.81]</span>
+<span class="n">model</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">integrator</span> <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mjtIntegrator</span><span class="o">.</span><span class="n">mjINT_IMPLICITFAST</span></code></pre><p class="note">MjModel holds what doesn&#x27;t change during a run. MjData holds everything that does: state, forces, contacts.</p>
+</article>
+<article class="card" data-search="sizes setup &amp; model info model.nq      # len(qpos)  - free joint = 7, ball = 4, hinge/slide = 1
+model.nv      # len(qvel)  - free joint = 6, ball = 3, hinge/slide = 1
+model.nu      # len(ctrl)  - number of actuators
+model.nbody, model.njnt, model.ngeom, model.nsite
+model.nsensordata, model.nkey nq ≠ nv when the model has quaternion joints. size m and the jacobians with nv.">
+  <header><h3>Sizes</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">model</span><span class="o">.</span><span class="n">nq</span>      <span class="c1"># len(qpos)  - free joint = 7, ball = 4, hinge/slide = 1</span>
+<span class="n">model</span><span class="o">.</span><span class="n">nv</span>      <span class="c1"># len(qvel)  - free joint = 6, ball = 3, hinge/slide = 1</span>
+<span class="n">model</span><span class="o">.</span><span class="n">nu</span>      <span class="c1"># len(ctrl)  - number of actuators</span>
+<span class="n">model</span><span class="o">.</span><span class="n">nbody</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">njnt</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">ngeom</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nsite</span>
+<span class="n">model</span><span class="o">.</span><span class="n">nsensordata</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nkey</span></code></pre><p class="note">nq ≠ nv when the model has quaternion joints. Size M and the Jacobians with nv.</p>
+</article>
+<article class="card" data-search="names ↔ ids setup &amp; model info sid = mujoco.mj_name2id(model, mujoco.mjtobj.mjobj_site, &quot;ee_site&quot;)   # -1 if missing
+bid = mujoco.mj_name2id(model, mujoco.mjtobj.mjobj_body, &quot;hand&quot;)
+mujoco.mj_id2name(model, mujoco.mjtobj.mjobj_body, bid)               # &quot;hand&quot;
+
+# named-access shortcuts (easy to read; look ids up once, outside loops)
+sid = model.site(&quot;ee_site&quot;).id
+data.site(&quot;ee_site&quot;).xpos
+data.body(&quot;hand&quot;).xquat
+data.joint(&quot;joint1&quot;).qpos
+data.actuator(&quot;act1&quot;).ctrl object types: mjobj_body, mjobj_joint, mjobj_geom, mjobj_site, mjobj_actuator, mjobj_sensor, mjobj_camera, mjobj_key.">
+  <header><h3>Names ↔ IDs</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">sid</span> <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_name2id</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mjtObj</span><span class="o">.</span><span class="n">mjOBJ_SITE</span><span class="p">,</span> <span class="s2">"ee_site"</span><span class="p">)</span>   <span class="c1"># -1 if missing</span>
+<span class="n">bid</span> <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_name2id</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mjtObj</span><span class="o">.</span><span class="n">mjOBJ_BODY</span><span class="p">,</span> <span class="s2">"hand"</span><span class="p">)</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_id2name</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mjtObj</span><span class="o">.</span><span class="n">mjOBJ_BODY</span><span class="p">,</span> <span class="n">bid</span><span class="p">)</span>               <span class="c1"># "hand"</span>
+
+<span class="c1"># named-access shortcuts (easy to read; look IDs up once, outside loops)</span>
+<span class="n">sid</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">site</span><span class="p">(</span><span class="s2">"ee_site"</span><span class="p">)</span><span class="o">.</span><span class="n">id</span>
+<span class="n">data</span><span class="o">.</span><span class="n">site</span><span class="p">(</span><span class="s2">"ee_site"</span><span class="p">)</span><span class="o">.</span><span class="n">xpos</span>
+<span class="n">data</span><span class="o">.</span><span class="n">body</span><span class="p">(</span><span class="s2">"hand"</span><span class="p">)</span><span class="o">.</span><span class="n">xquat</span>
+<span class="n">data</span><span class="o">.</span><span class="n">joint</span><span class="p">(</span><span class="s2">"joint1"</span><span class="p">)</span><span class="o">.</span><span class="n">qpos</span>
+<span class="n">data</span><span class="o">.</span><span class="n">actuator</span><span class="p">(</span><span class="s2">"act1"</span><span class="p">)</span><span class="o">.</span><span class="n">ctrl</span></code></pre><p class="note">Object types: mjOBJ_BODY, mjOBJ_JOINT, mjOBJ_GEOM, mjOBJ_SITE, mjOBJ_ACTUATOR, mjOBJ_SENSOR, mjOBJ_CAMERA, mjOBJ_KEY.</p>
+</article>
+<article class="card" data-search="joint addressing &amp; limits setup &amp; model info jid  = model.joint(&quot;joint1&quot;).id
+qadr = model.jnt_qposadr[jid]     # index into data.qpos
+vadr = model.jnt_dofadr[jid]      # index into data.qvel
+q_j, dq_j = data.qpos[qadr], data.qvel[vadr]
+
+lo, hi = model.jnt_range[jid]     # valid if model.jnt_limited[jid]
+model.jnt_type[jid]               # mjjnt_free=0, ball=1, slide=2, hinge=3 ">
+  <header><h3>Joint addressing &amp; limits</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">jid</span>  <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">joint</span><span class="p">(</span><span class="s2">"joint1"</span><span class="p">)</span><span class="o">.</span><span class="n">id</span>
+<span class="n">qadr</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">jnt_qposadr</span><span class="p">[</span><span class="n">jid</span><span class="p">]</span>     <span class="c1"># index into data.qpos</span>
+<span class="n">vadr</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">jnt_dofadr</span><span class="p">[</span><span class="n">jid</span><span class="p">]</span>      <span class="c1"># index into data.qvel</span>
+<span class="n">q_j</span><span class="p">,</span> <span class="n">dq_j</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">qpos</span><span class="p">[</span><span class="n">qadr</span><span class="p">],</span> <span class="n">data</span><span class="o">.</span><span class="n">qvel</span><span class="p">[</span><span class="n">vadr</span><span class="p">]</span>
+
+<span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">jnt_range</span><span class="p">[</span><span class="n">jid</span><span class="p">]</span>     <span class="c1"># valid if model.jnt_limited[jid]</span>
+<span class="n">model</span><span class="o">.</span><span class="n">jnt_type</span><span class="p">[</span><span class="n">jid</span><span class="p">]</span>               <span class="c1"># mjJNT_FREE=0, BALL=1, SLIDE=2, HINGE=3</span></code></pre>
+</article></div>
+</section><section class="sec" id="mj-sim" data-tab="mujoco">
+  <h2><span class="pill pill-mujoco">MuJoCo</span>Simulate</h2>
+  <div class="grid"><article class="card" data-search="reset &amp; keyframes simulate mujoco.mj_resetdata(model, data)                      # qpos = model.qpos0, zeros elsewhere
+mujoco.mj_resetdatakeyframe(model, data, 0)           # load &lt;keyframe&gt; #0
+mujoco.mj_resetdatakeyframe(model, data, model.key(&quot;home&quot;).id)
+
+data.qpos[:2] = [0.3, -0.6]                            # set state manually ...
+mujoco.mj_forward(model, data)                         # ... then refresh derived quantities after you write to qpos or qvel yourself, call mj_forward. otherwise positions, jacobians and m are stale.">
+  <header><h3>Reset &amp; keyframes</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">mujoco</span><span class="o">.</span><span class="n">mj_resetData</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>                      <span class="c1"># qpos = model.qpos0, zeros elsewhere</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_resetDataKeyframe</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>           <span class="c1"># load &lt;keyframe&gt; #0</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_resetDataKeyframe</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">key</span><span class="p">(</span><span class="s2">"home"</span><span class="p">)</span><span class="o">.</span><span class="n">id</span><span class="p">)</span>
+
+<span class="n">data</span><span class="o">.</span><span class="n">qpos</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.3</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.6</span><span class="p">]</span>                            <span class="c1"># set state manually ...</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>                         <span class="c1"># ... then refresh derived quantities</span></code></pre><p class="note">After you write to qpos or qvel yourself, call mj_forward. Otherwise positions, Jacobians and M are stale.</p>
+</article>
+<article class="card" data-search="step functions simulate data.ctrl[:] = u
+mujoco.mj_step(model, data)              # integrate one timestep
+mujoco.mj_step(model, data, nstep=10)    # several steps
+
+mujoco.mj_forward(model, data)           # compute everything, time does not advance
+mujoco.mj_kinematics(model, data)        # positions/orientations only
+mujoco.mj_compos(model, data)            # needed (after kinematics) for jacobians
+
+mujoco.mj_step1(model, data)             # split step: dynamics up to ctrl ...
+data.ctrl[:] = u                         # ... set control from fresh state ...
+mujoco.mj_step2(model, data)             # ... finish integration ">
+  <header><h3>Step functions</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">data</span><span class="o">.</span><span class="n">ctrl</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">u</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>              <span class="c1"># integrate one timestep</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">nstep</span><span class="o">=</span><span class="mi">10</span><span class="p">)</span>    <span class="c1"># several steps</span>
+
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>           <span class="c1"># compute everything, time does NOT advance</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_kinematics</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>        <span class="c1"># positions/orientations only</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_comPos</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>            <span class="c1"># needed (after kinematics) for Jacobians</span>
+
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_step1</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>             <span class="c1"># split step: dynamics up to ctrl ...</span>
+<span class="n">data</span><span class="o">.</span><span class="n">ctrl</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">u</span>                         <span class="c1"># ... set control from fresh state ...</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_step2</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>             <span class="c1"># ... finish integration</span></code></pre>
+</article>
+<article class="card" data-search="state &amp; force arrays (mjdata) simulate data.time                 # simulation time (s)
+data.qpos   # (nq,)       # generalized positions
+data.qvel   # (nv,)       # generalized velocities
+data.qacc   # (nv,)       # accelerations (after forward)
+data.ctrl   # (nu,)       # actuator commands  ← you write this
+data.act                  # actuator activation states
+
+data.qfrc_applied   # (nv,)      user generalized forces  ← you may write
+data.xfrc_applied   # (nbody,6)  user cartesian wrench [f, τ] at body com ← you may write
+data.qfrc_actuator  # (nv,)      actuator forces in joint space
+data.qfrc_bias      # (nv,)      c(q,q̇)q̇ + g(q)
+data.qfrc_constraint# (nv,)      contact + limit + equality forces
+data.sensordata     # all sensor outputs, concatenated qfrc_applied and xfrc_applied stay set until you change them. zero them when you&#x27;re done.">
+  <header><h3>State &amp; force arrays (MjData)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">data</span><span class="o">.</span><span class="n">time</span>                 <span class="c1"># simulation time (s)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qpos</span>   <span class="c1"># (nq,)       # generalized positions</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qvel</span>   <span class="c1"># (nv,)       # generalized velocities</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qacc</span>   <span class="c1"># (nv,)       # accelerations (after forward)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">ctrl</span>   <span class="c1"># (nu,)       # actuator commands  ← you write this</span>
+<span class="n">data</span><span class="o">.</span><span class="n">act</span>                  <span class="c1"># actuator activation states</span>
+
+<span class="n">data</span><span class="o">.</span><span class="n">qfrc_applied</span>   <span class="c1"># (nv,)      user generalized forces  ← you may write</span>
+<span class="n">data</span><span class="o">.</span><span class="n">xfrc_applied</span>   <span class="c1"># (nbody,6)  user Cartesian wrench [f, τ] at body COM ← you may write</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qfrc_actuator</span>  <span class="c1"># (nv,)      actuator forces in joint space</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qfrc_bias</span>      <span class="c1"># (nv,)      C(q,q̇)q̇ + g(q)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qfrc_constraint</span><span class="c1"># (nv,)      contact + limit + equality forces</span>
+<span class="n">data</span><span class="o">.</span><span class="n">sensordata</span>     <span class="c1"># all sensor outputs, concatenated</span></code></pre><p class="note">qfrc_applied and xfrc_applied stay set until you change them. Zero them when you&#x27;re done.</p>
+</article>
+<article class="card" data-search="real-time viewer loop simulate import time
+import mujoco.viewer
+
+with mujoco.viewer.launch_passive(model, data) as viewer:
+    while viewer.is_running():
+        t0 = time.time()
+        data.ctrl[:] = controller(data)
+        mujoco.mj_step(model, data)
+        viewer.sync()
+        dt = model.opt.timestep - (time.time() - t0)
+        if dt &gt; 0:
+            time.sleep(dt)
+
+# mujoco.viewer.launch(model, data)   # blocking interactive viewer, no loop on macos, run scripts that use launch_passive with `mjpython` instead of `python`.">
+  <header><h3>Real-time viewer loop</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">mujoco.viewer</span>
+
+<span class="k">with</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">viewer</span><span class="o">.</span><span class="n">launch_passive</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span> <span class="k">as</span> <span class="n">viewer</span><span class="p">:</span>
+    <span class="k">while</span> <span class="n">viewer</span><span class="o">.</span><span class="n">is_running</span><span class="p">():</span>
+        <span class="n">t0</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span>
+        <span class="n">data</span><span class="o">.</span><span class="n">ctrl</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">controller</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
+        <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_step</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+        <span class="n">viewer</span><span class="o">.</span><span class="n">sync</span><span class="p">()</span>
+        <span class="n">dt</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">timestep</span> <span class="o">-</span> <span class="p">(</span><span class="n">time</span><span class="o">.</span><span class="n">time</span><span class="p">()</span> <span class="o">-</span> <span class="n">t0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">dt</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">dt</span><span class="p">)</span>
+
+<span class="c1"># mujoco.viewer.launch(model, data)   # blocking interactive viewer, no loop</span></code></pre><p class="note">On macOS, run scripts that use launch_passive with <code>mjpython</code> instead of <code>python</code>.</p>
+</article>
+<article class="card" data-search="headless rendering simulate # export mujoco_gl=egl   (or osmesa) on a headless machine
+renderer = mujoco.renderer(model, height=480, width=640)
+renderer.update_scene(data, camera=&quot;cam&quot;)     # name, id, or omit for free camera
+rgb = renderer.render()                       # (480, 640, 3) uint8
+
+renderer.enable_depth_rendering()
+depth = renderer.render()                     # (480, 640) float, metres
+renderer.disable_depth_rendering() width and height can&#x27;t be larger than the offscreen buffer (default 640×480). raise it in the xml with &lt;visual&gt;&lt;global offwidth=… offheight=…/&gt;&lt;/visual&gt;.">
+  <header><h3>Headless rendering</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="c1"># export MUJOCO_GL=egl   (or osmesa) on a headless machine</span>
+<span class="n">renderer</span> <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">Renderer</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">height</span><span class="o">=</span><span class="mi">480</span><span class="p">,</span> <span class="n">width</span><span class="o">=</span><span class="mi">640</span><span class="p">)</span>
+<span class="n">renderer</span><span class="o">.</span><span class="n">update_scene</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">camera</span><span class="o">=</span><span class="s2">"cam"</span><span class="p">)</span>     <span class="c1"># name, id, or omit for free camera</span>
+<span class="n">rgb</span> <span class="o">=</span> <span class="n">renderer</span><span class="o">.</span><span class="n">render</span><span class="p">()</span>                       <span class="c1"># (480, 640, 3) uint8</span>
+
+<span class="n">renderer</span><span class="o">.</span><span class="n">enable_depth_rendering</span><span class="p">()</span>
+<span class="n">depth</span> <span class="o">=</span> <span class="n">renderer</span><span class="o">.</span><span class="n">render</span><span class="p">()</span>                     <span class="c1"># (480, 640) float, metres</span>
+<span class="n">renderer</span><span class="o">.</span><span class="n">disable_depth_rendering</span><span class="p">()</span></code></pre><p class="note">Width and height can&#x27;t be larger than the offscreen buffer (default 640×480). Raise it in the XML with &lt;visual&gt;&lt;global offwidth=… offheight=…/&gt;&lt;/visual&gt;.</p>
+</article></div>
+</section><section class="sec" id="mj-kin" data-tab="mujoco">
+  <h2><span class="pill pill-mujoco">MuJoCo</span>Kinematics</h2>
+  <div class="grid"><article class="card" data-search="frame poses kinematics data.xpos[bid]                      # body origin, world frame (3,)
+data.xquat[bid]                     # body orientation [w, x, y, z]
+data.xmat[bid].reshape(3, 3)        # rotation matrix (stored flat, 9)
+data.xipos[bid]                     # body centre of mass
+
+data.site_xpos[sid]                 # site position
+data.site_xmat[sid].reshape(3, 3)   # site rotation (sites have no xquat)
+data.geom_xpos, data.geom_xmat      # same for geoms
+data.subtree_com[0]                 # com of the whole model quaternions in mujoco are scalar-first: [w, x, y, z]. scipy uses [x, y, z, w].">
+  <header><h3>Frame poses</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">data</span><span class="o">.</span><span class="n">xpos</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span>                      <span class="c1"># body origin, world frame (3,)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">xquat</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span>                     <span class="c1"># body orientation [w, x, y, z]</span>
+<span class="n">data</span><span class="o">.</span><span class="n">xmat</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>        <span class="c1"># rotation matrix (stored flat, 9)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">xipos</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span>                     <span class="c1"># body centre of mass</span>
+
+<span class="n">data</span><span class="o">.</span><span class="n">site_xpos</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>                 <span class="c1"># site position</span>
+<span class="n">data</span><span class="o">.</span><span class="n">site_xmat</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>   <span class="c1"># site rotation (sites have no xquat)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">geom_xpos</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">geom_xmat</span>      <span class="c1"># same for geoms</span>
+<span class="n">data</span><span class="o">.</span><span class="n">subtree_com</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>                 <span class="c1"># COM of the whole model</span></code></pre><p class="note">Quaternions in MuJoCo are scalar-first: [w, x, y, z]. SciPy uses [x, y, z, w].</p>
+</article>
+<article class="card" data-search="jacobians kinematics jacp = np.zeros((3, model.nv))      # translational
+jacr = np.zeros((3, model.nv))      # rotational
+mujoco.mj_jacsite(model, data, jacp, jacr, sid)
+mujoco.mj_jacbody(model, data, jacp, jacr, bid)        # body origin
+mujoco.mj_jacbodycom(model, data, jacp, jacr, bid)     # body com
+point = data.site_xpos[sid]
+mujoco.mj_jac(model, data, jacp, jacr, point, bid)     # any world point on body
+mujoco.mj_jacsite(model, data, jacp, none, sid)        # none = skip that half
+
+j = np.vstack([jacp, jacr])         # (6, nv)
+twist = j @ data.qvel               # [v; ω] of the site jacobians use the current kinematics, so call them after mj_forward or mj_step.">
+  <header><h3>Jacobians</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">jacp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">))</span>      <span class="c1"># translational</span>
+<span class="n">jacr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">))</span>      <span class="c1"># rotational</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacSite</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="n">jacr</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacBody</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="n">jacr</span><span class="p">,</span> <span class="n">bid</span><span class="p">)</span>        <span class="c1"># body origin</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacBodyCom</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="n">jacr</span><span class="p">,</span> <span class="n">bid</span><span class="p">)</span>     <span class="c1"># body COM</span>
+<span class="n">point</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">site_xpos</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jac</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="n">jacr</span><span class="p">,</span> <span class="n">point</span><span class="p">,</span> <span class="n">bid</span><span class="p">)</span>     <span class="c1"># any world point on body</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacSite</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>        <span class="c1"># None = skip that half</span>
+
+<span class="n">J</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">jacp</span><span class="p">,</span> <span class="n">jacr</span><span class="p">])</span>         <span class="c1"># (6, nv)</span>
+<span class="n">twist</span> <span class="o">=</span> <span class="n">J</span> <span class="o">@</span> <span class="n">data</span><span class="o">.</span><span class="n">qvel</span>               <span class="c1"># [v; ω] of the site</span></code></pre><p class="note">Jacobians use the current kinematics, so call them after mj_forward or mj_step.</p>
+</article>
+<article class="card" data-search="frame velocity kinematics vel = np.zeros(6)
+mujoco.mj_objectvelocity(model, data, mujoco.mjtobj.mjobj_site, sid, vel, 0)
+w, v = vel[:3], vel[3:]       # order: [angular, linear]; flg_local=0 → world axes this is the opposite order from vstack([jacp, jacr]) @ qvel, which gives [linear, angular].">
+  <header><h3>Frame velocity</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">vel</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_objectVelocity</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mjtObj</span><span class="o">.</span><span class="n">mjOBJ_SITE</span><span class="p">,</span> <span class="n">sid</span><span class="p">,</span> <span class="n">vel</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<span class="n">w</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">vel</span><span class="p">[:</span><span class="mi">3</span><span class="p">],</span> <span class="n">vel</span><span class="p">[</span><span class="mi">3</span><span class="p">:]</span>       <span class="c1"># ORDER: [angular, linear]; flg_local=0 → world axes</span></code></pre><p class="note">This is the opposite order from vstack([jacp, jacr]) @ qvel, which gives [linear, angular].</p>
+</article>
+<article class="card" data-search="quaternion / rotation utils kinematics r = data.site_xmat[sid].reshape(3, 3)
+q = np.zeros(4);  mujoco.mju_mat2quat(q, r.flatten())    # r → quat
+rf = np.zeros(9); mujoco.mju_quat2mat(rf, q)             # quat → r (flat)
+
+q_des = np.array([1.0, 0, 0, 0])
+err = np.zeros(3); mujoco.mju_subquat(err, q_des, q)     # rotation vector: q * exp(err) = q_des
+qi  = np.zeros(4); mujoco.mju_negquat(qi, q)             # conjugate / inverse
+qm  = np.zeros(4); mujoco.mju_mulquat(qm, q, q_des)      # product
+mujoco.mju_axisangle2quat(qm, np.array([0, 0, 1.0]), np.pi / 2) the mju_* functions write their result into the first argument, which you allocate yourself.">
+  <header><h3>Quaternion / rotation utils</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">R</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">site_xmat</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+<span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span>  <span class="n">mujoco</span><span class="o">.</span><span class="n">mju_mat2Quat</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">R</span><span class="o">.</span><span class="n">flatten</span><span class="p">())</span>    <span class="c1"># R → quat</span>
+<span class="n">Rf</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">9</span><span class="p">);</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mju_quat2Mat</span><span class="p">(</span><span class="n">Rf</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>             <span class="c1"># quat → R (flat)</span>
+
+<span class="n">q_des</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">])</span>
+<span class="n">err</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mju_subQuat</span><span class="p">(</span><span class="n">err</span><span class="p">,</span> <span class="n">q_des</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>     <span class="c1"># rotation vector: q * exp(err) = q_des</span>
+<span class="n">qi</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mju_negQuat</span><span class="p">(</span><span class="n">qi</span><span class="p">,</span> <span class="n">q</span><span class="p">)</span>             <span class="c1"># conjugate / inverse</span>
+<span class="n">qm</span>  <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">);</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mju_mulQuat</span><span class="p">(</span><span class="n">qm</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">q_des</span><span class="p">)</span>      <span class="c1"># product</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mju_axisAngle2Quat</span><span class="p">(</span><span class="n">qm</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">/</span> <span class="mi">2</span><span class="p">)</span></code></pre><p class="note">The mju_* functions write their result into the first argument, which you allocate yourself.</p>
+</article></div>
+</section><section class="sec" id="mj-dyn" data-tab="mujoco">
+  <h2><span class="pill pill-mujoco">MuJoCo</span>Dynamics &amp; forces</h2>
+  <div class="grid"><article class="card" data-search="mass matrix m(q) dynamics &amp; forces m = np.zeros((model.nv, model.nv))
+mujoco.mj_fullm(model, data, m)          # mujoco ≥ 3.10 (incl. 4.x)
+# mujoco.mj_fullm(model, m, data.qm)     # mujoco ≤ 3.9 this signature changed in 3.10. the robotics-control-primitives skeleton uses the old one.">
+  <header><h3>Mass matrix M(q)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">))</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_fullM</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">M</span><span class="p">)</span>          <span class="c1"># MuJoCo ≥ 3.10 (incl. 4.x)</span>
+<span class="c1"># mujoco.mj_fullM(model, M, data.qM)     # MuJoCo ≤ 3.9</span></code></pre><p class="note">This signature changed in 3.10. The robotics-control-primitives skeleton uses the old one.</p>
+</article>
+<article class="card" data-search="bias, inverse dynamics, m⁻¹ dynamics &amp; forces h = data.qfrc_bias.copy()                 # c(q,q̇)q̇ + g(q)
+
+data.qacc[:] = np.zeros(model.nv)         # desired q̈
+mujoco.mj_inverse(model, data)
+tau = data.qfrc_inverse.copy()            # forces that produce that q̈
+
+y = np.ones((1, model.nv))                # 2-d: (k, nv)
+x = np.zeros((1, model.nv))
+mujoco.mj_solvem(model, data, x, y)       # x = m⁻¹ y, reuses factorization mj_solvem needs 2-d arrays shaped (k, nv). mj_inverse uses the current qpos and qvel, and gives forces that include the constraint forces.">
+  <header><h3>Bias, inverse dynamics, M⁻¹</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">h</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">qfrc_bias</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>                 <span class="c1"># C(q,q̇)q̇ + g(q)</span>
+
+<span class="n">data</span><span class="o">.</span><span class="n">qacc</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">)</span>         <span class="c1"># desired q̈</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_inverse</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+<span class="n">tau</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">qfrc_inverse</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>            <span class="c1"># forces that produce that q̈</span>
+
+<span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">))</span>                <span class="c1"># 2-D: (k, nv)</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">1</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">))</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_solveM</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">)</span>       <span class="c1"># x = M⁻¹ y, reuses factorization</span></code></pre><p class="note">mj_solveM needs 2-D arrays shaped (k, nv). mj_inverse uses the current qpos and qvel, and gives forces that include the constraint forces.</p>
+</article>
+<article class="card" data-search="actuators dynamics &amp; forces model.actuator_ctrlrange        # (nu, 2) command limits
+model.actuator_ctrllimited      # 1 if limited
+model.actuator_gear[:, 0]       # gear ratio (force = gear · ctrl for &lt;motor&gt;)
+model.actuator_trnid[:, 0]      # joint id each actuator drives
+
+lo, hi = model.actuator_ctrlrange.t
+data.ctrl[:] = np.clip(u, lo, hi)
+data.actuator_force             # force each actuator applied last step &lt;motor&gt; means ctrl is a torque. &lt;position&gt; and &lt;velocity&gt; mean ctrl is a setpoint for the actuator&#x27;s built-in servo.">
+  <header><h3>Actuators</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">model</span><span class="o">.</span><span class="n">actuator_ctrlrange</span>        <span class="c1"># (nu, 2) command limits</span>
+<span class="n">model</span><span class="o">.</span><span class="n">actuator_ctrllimited</span>      <span class="c1"># 1 if limited</span>
+<span class="n">model</span><span class="o">.</span><span class="n">actuator_gear</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>       <span class="c1"># gear ratio (force = gear · ctrl for &lt;motor&gt;)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">actuator_trnid</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span>      <span class="c1"># joint id each actuator drives</span>
+
+<span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">actuator_ctrlrange</span><span class="o">.</span><span class="n">T</span>
+<span class="n">data</span><span class="o">.</span><span class="n">ctrl</span><span class="p">[:]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">actuator_force</span>             <span class="c1"># force each actuator applied last step</span></code></pre><p class="note">&lt;motor&gt; means ctrl is a torque. &lt;position&gt; and &lt;velocity&gt; mean ctrl is a setpoint for the actuator&#x27;s built-in servo.</p>
+</article>
+<article class="card" data-search="external forces dynamics &amp; forces data.xfrc_applied[bid] = [0, 0, 5.0, 0, 0, 0]     # [fx fy fz τx τy τz] at body com, world frame
+data.qfrc_applied[:] = 0.1                          # generalized forces
+
+force, torque = np.array([0, 0, 5.0]), np.zeros(3)
+point = data.site_xpos[sid]
+mujoco.mj_applyft(model, data, force, torque, point, bid, data.qfrc_applied)
+
+data.xfrc_applied[:] = 0; data.qfrc_applied[:] = 0  # clear when done ">
+  <header><h3>External forces</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">data</span><span class="o">.</span><span class="n">xfrc_applied</span><span class="p">[</span><span class="n">bid</span><span class="p">]</span> <span class="o">=</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>     <span class="c1"># [fx fy fz τx τy τz] at body COM, world frame</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qfrc_applied</span><span class="p">[:]</span> <span class="o">=</span> <span class="mf">0.1</span>                          <span class="c1"># generalized forces</span>
+
+<span class="n">force</span><span class="p">,</span> <span class="n">torque</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mf">5.0</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">point</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">site_xpos</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_applyFT</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">force</span><span class="p">,</span> <span class="n">torque</span><span class="p">,</span> <span class="n">point</span><span class="p">,</span> <span class="n">bid</span><span class="p">,</span> <span class="n">data</span><span class="o">.</span><span class="n">qfrc_applied</span><span class="p">)</span>
+
+<span class="n">data</span><span class="o">.</span><span class="n">xfrc_applied</span><span class="p">[:]</span> <span class="o">=</span> <span class="mi">0</span><span class="p">;</span> <span class="n">data</span><span class="o">.</span><span class="n">qfrc_applied</span><span class="p">[:]</span> <span class="o">=</span> <span class="mi">0</span>  <span class="c1"># clear when done</span></code></pre>
+</article>
+<article class="card" data-search="contacts dynamics &amp; forces mujoco.mj_forward(model, data)
+for i in range(data.ncon):
+    c = data.contact[i]
+    g1, g2 = c.geom1, c.geom2                 # geom ids
+    name1 = mujoco.mj_id2name(model, mujoco.mjtobj.mjobj_geom, g1)
+    f = np.zeros(6)
+    mujoco.mj_contactforce(model, data, i, f) # contact frame: [normal, t1, t2, torques]
+    normal = c.frame[:3]                       # contact normal (world)
+    c.pos, c.dist                              # point, penetration (&lt;0) ">
+  <header><h3>Contacts</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">mujoco</span><span class="o">.</span><span class="n">mj_forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">data</span><span class="o">.</span><span class="n">ncon</span><span class="p">):</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">contact</span><span class="p">[</span><span class="n">i</span><span class="p">]</span>
+    <span class="n">g1</span><span class="p">,</span> <span class="n">g2</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">geom1</span><span class="p">,</span> <span class="n">c</span><span class="o">.</span><span class="n">geom2</span>                 <span class="c1"># geom ids</span>
+    <span class="n">name1</span> <span class="o">=</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_id2name</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mjtObj</span><span class="o">.</span><span class="n">mjOBJ_GEOM</span><span class="p">,</span> <span class="n">g1</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">6</span><span class="p">)</span>
+    <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_contactForce</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">f</span><span class="p">)</span> <span class="c1"># contact frame: [normal, t1, t2, torques]</span>
+    <span class="n">normal</span> <span class="o">=</span> <span class="n">c</span><span class="o">.</span><span class="n">frame</span><span class="p">[:</span><span class="mi">3</span><span class="p">]</span>                       <span class="c1"># contact normal (world)</span>
+    <span class="n">c</span><span class="o">.</span><span class="n">pos</span><span class="p">,</span> <span class="n">c</span><span class="o">.</span><span class="n">dist</span>                              <span class="c1"># point, penetration (&lt;0)</span></code></pre>
+</article>
+<article class="card" data-search="sensors dynamics &amp; forces s = model.sensor(&quot;ee_pos&quot;).id
+adr, dim = model.sensor_adr[s], model.sensor_dim[s]
+data.sensordata[adr:adr + dim]
+data.sensor(&quot;ee_pos&quot;).data                 # shortcut declare sensors in the xml, e.g. &lt;framepos objtype=&quot;site&quot; objname=&quot;ee_site&quot;/&gt;, &lt;force site=…/&gt;, &lt;jointpos joint=…/&gt;.">
+  <header><h3>Sensors</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">s</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">sensor</span><span class="p">(</span><span class="s2">"ee_pos"</span><span class="p">)</span><span class="o">.</span><span class="n">id</span>
+<span class="n">adr</span><span class="p">,</span> <span class="n">dim</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">sensor_adr</span><span class="p">[</span><span class="n">s</span><span class="p">],</span> <span class="n">model</span><span class="o">.</span><span class="n">sensor_dim</span><span class="p">[</span><span class="n">s</span><span class="p">]</span>
+<span class="n">data</span><span class="o">.</span><span class="n">sensordata</span><span class="p">[</span><span class="n">adr</span><span class="p">:</span><span class="n">adr</span> <span class="o">+</span> <span class="n">dim</span><span class="p">]</span>
+<span class="n">data</span><span class="o">.</span><span class="n">sensor</span><span class="p">(</span><span class="s2">"ee_pos"</span><span class="p">)</span><span class="o">.</span><span class="n">data</span>                 <span class="c1"># shortcut</span></code></pre><p class="note">Declare sensors in the XML, e.g. &lt;framepos objtype=&quot;site&quot; objname=&quot;ee_site&quot;/&gt;, &lt;force site=…/&gt;, &lt;jointpos joint=…/&gt;.</p>
+</article></div>
+</section><section class="sec" id="cp-basics" data-tab="cvxpy">
+  <h2><span class="pill pill-cvxpy">CVXPY</span>Variables &amp; parameters</h2>
+  <div class="grid"><article class="card" data-search="variables variables &amp; parameters import cvxpy as cp
+x = cp.variable(3)                      # vector (3,)
+x = cp.variable((3, 4))                 # matrix
+s = cp.variable()                       # scalar
+s = cp.variable(nonneg=true)            # s ≥ 0 built in
+p = cp.variable((3, 3), symmetric=true) # or psd=true
+z = cp.variable(5, boolean=true)        # mixed-integer (mip solver)
+k = cp.variable(2, integer=true)
+u = cp.variable(2, name=&quot;u&quot;) ">
+  <header><h3>Variables</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">cvxpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">cp</span>
+<span class="n">x</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>                      <span class="c1"># vector (3,)</span>
+<span class="n">X</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>                 <span class="c1"># matrix</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">()</span>                       <span class="c1"># scalar</span>
+<span class="n">s</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="n">nonneg</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>            <span class="c1"># s ≥ 0 built in</span>
+<span class="n">P</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="c1"># or PSD=True</span>
+<span class="n">z</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">5</span><span class="p">,</span> <span class="n">boolean</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>        <span class="c1"># mixed-integer (MIP solver)</span>
+<span class="n">k</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">integer</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">u</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">"u"</span><span class="p">)</span></code></pre>
+</article>
+<article class="card" data-search="parameters (fast re-solve) variables &amp; parameters q_ref = cp.parameter(3)                 # value set later
+w     = cp.parameter((3, 3), psd=true)
+lam   = cp.parameter(nonneg=true, value=0.1)
+
+q_ref.value = np.array([1.0, 2.0, 3.0])  # update before each solve
+q_ref.value = np.zeros(3) build the problem once, then change only .value each time. if the problem is dpp, cvxpy skips recompiling.">
+  <header><h3>Parameters (fast re-solve)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">q_ref</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>                 <span class="c1"># value set later</span>
+<span class="n">W</span>     <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">PSD</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">lam</span>   <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">nonneg</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">value</span><span class="o">=</span><span class="mf">0.1</span><span class="p">)</span>
+
+<span class="n">q_ref</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">])</span>  <span class="c1"># update before each solve</span>
+<span class="n">q_ref</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span></code></pre><p class="note">Build the problem once, then change only .value each time. If the problem is DPP, CVXPY skips recompiling.</p>
+</article>
+<article class="card" data-search="indexing &amp; shaping variables &amp; parameters x[0], x[1:3], x[-1]
+x[:, 0], x[1, :], x.t
+cp.hstack([x, s]), cp.vstack([x, x])
+cp.reshape(x, (12, 1), order=&quot;f&quot;)
+cp.diag(x), cp.trace(p)
+cp.sum(x), cp.sum(x, axis=0) ">
+  <header><h3>Indexing &amp; shaping</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">x</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">3</span><span class="p">],</span> <span class="n">x</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+<span class="n">X</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">],</span> <span class="n">X</span><span class="p">[</span><span class="mi">1</span><span class="p">,</span> <span class="p">:],</span> <span class="n">X</span><span class="o">.</span><span class="n">T</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">hstack</span><span class="p">([</span><span class="n">x</span><span class="p">,</span> <span class="n">s</span><span class="p">]),</span> <span class="n">cp</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">X</span><span class="p">,</span> <span class="n">X</span><span class="p">])</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="p">(</span><span class="mi">12</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">order</span><span class="o">=</span><span class="s2">"F"</span><span class="p">)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">trace</span><span class="p">(</span><span class="n">P</span><span class="p">)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span></code></pre>
+</article>
+<article class="card" data-search="products variables &amp; parameters a @ x                 # matrix-vector / matrix-matrix
+3 * x                 # scalar times expression
+cp.multiply(h, x)     # element-wise product (h constant)
+h @ x                 # dot product (1-d @ 1-d)
+x.t @ x               # not dcp - use cp.sum_squares(x) * between two expressions is ambiguous. use @ for matrix products and cp.multiply for element-wise products.">
+  <header><h3>Products</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">A</span> <span class="o">@</span> <span class="n">x</span>                 <span class="c1"># matrix-vector / matrix-matrix</span>
+<span class="mi">3</span> <span class="o">*</span> <span class="n">x</span>                 <span class="c1"># scalar times expression</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">multiply</span><span class="p">(</span><span class="n">h</span><span class="p">,</span> <span class="n">x</span><span class="p">)</span>     <span class="c1"># element-wise product (h constant)</span>
+<span class="n">h</span> <span class="o">@</span> <span class="n">x</span>                 <span class="c1"># dot product (1-D @ 1-D)</span>
+<span class="n">x</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">x</span>               <span class="c1"># NOT DCP - use cp.sum_squares(x)</span></code></pre><p class="note">* between two expressions is ambiguous. Use @ for matrix products and cp.multiply for element-wise products.</p>
+</article></div>
+</section><section class="sec" id="cp-atoms" data-tab="cvxpy">
+  <h2><span class="pill pill-cvxpy">CVXPY</span>Objectives &amp; atoms</h2>
+  <div class="grid"><article class="card" data-search="common convex atoms objectives &amp; atoms cp.sum_squares(a @ x - b)       # ‖ax − b‖²
+cp.quad_form(x, q)              # xᵀqx, q constant psd
+cp.norm(x, 2), cp.norm(x, 1), cp.norm(x, &quot;inf&quot;)
+cp.norm(x, &quot;fro&quot;), cp.norm(x, &quot;nuc&quot;)
+cp.abs(x), cp.square(x), cp.pos(x)       # pos = max(x, 0)
+cp.maximum(x, 0), cp.max(x), cp.min(x)
+cp.huber(x, m=1.0)                       # robust loss
+cp.exp(x), cp.log(x), cp.log_sum_exp(x), cp.inv_pos(x)
+cp.lambda_max(p)                         # largest eigenvalue ">
+  <header><h3>Common convex atoms</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">A</span> <span class="o">@</span> <span class="n">x</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span>       <span class="c1"># ‖Ax − b‖²</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">quad_form</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Q</span><span class="p">)</span>              <span class="c1"># xᵀQx, Q constant PSD</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="s2">"inf"</span><span class="p">)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="s2">"fro"</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="s2">"nuc"</span><span class="p">)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">square</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">pos</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>       <span class="c1"># pos = max(x, 0)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">huber</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">M</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>                       <span class="c1"># robust loss</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">log_sum_exp</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">inv_pos</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">lambda_max</span><span class="p">(</span><span class="n">P</span><span class="p">)</span>                         <span class="c1"># largest eigenvalue</span></code></pre>
+</article>
+<article class="card" data-search="objective objectives &amp; atoms x = cp.variable(3)
+obj = cp.minimize(cp.sum_squares(a @ x - b) + 0.1 * cp.norm(x, 1))
+# obj = cp.maximize(concave_expr)
+
+wd = np.diag([1.0, 2.0, 3.0])
+obj = cp.minimize(cp.quad_form(x - h, wd))     # weighted tracking you can only minimize a convex expression or maximize a concave one. check with expr.curvature.">
+  <header><h3>Objective</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">x</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">obj</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">A</span> <span class="o">@</span> <span class="n">x</span> <span class="o">-</span> <span class="n">b</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.1</span> <span class="o">*</span> <span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+<span class="c1"># obj = cp.Maximize(concave_expr)</span>
+
+<span class="n">Wd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">3.0</span><span class="p">])</span>
+<span class="n">obj</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">quad_form</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="n">h</span><span class="p">,</span> <span class="n">Wd</span><span class="p">))</span>     <span class="c1"># weighted tracking</span></code></pre><p class="note">You can only Minimize a convex expression or Maximize a concave one. Check with expr.curvature.</p>
+</article></div>
+</section><section class="sec" id="cp-solve" data-tab="cvxpy">
+  <h2><span class="pill pill-cvxpy">CVXPY</span>Constraints &amp; solving</h2>
+  <div class="grid"><article class="card" data-search="constraints constraints &amp; solving x = cp.variable(3); p = cp.variable((3, 3), symmetric=true)
+constraints = [
+    a @ x == b,              # equality
+    g @ x &lt;= h,              # element-wise inequality
+    x &gt;= -1,                 # bounds (broadcasts)
+    cp.norm(x, 2) &lt;= 2,      # second-order cone
+    p &gt;&gt; 0,                  # p positive semidefinite
+] inequalities need convex &lt;= concave. don&#x27;t use python&#x27;s `and`/`or`, and no strict &lt; or &gt;.">
+  <header><h3>Constraints</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">x</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span> <span class="n">P</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">symmetric</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">constraints</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="n">A</span> <span class="o">@</span> <span class="n">x</span> <span class="o">==</span> <span class="n">b</span><span class="p">,</span>              <span class="c1"># equality</span>
+    <span class="n">G</span> <span class="o">@</span> <span class="n">x</span> <span class="o">&lt;=</span> <span class="n">h</span><span class="p">,</span>              <span class="c1"># element-wise inequality</span>
+    <span class="n">x</span> <span class="o">&gt;=</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span>                 <span class="c1"># bounds (broadcasts)</span>
+    <span class="n">cp</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">2</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">2</span><span class="p">,</span>      <span class="c1"># second-order cone</span>
+    <span class="n">P</span> <span class="o">&gt;&gt;</span> <span class="mi">0</span><span class="p">,</span>                  <span class="c1"># P positive semidefinite</span>
+<span class="p">]</span></code></pre><p class="note">Inequalities need convex &lt;= concave. Don&#x27;t use Python&#x27;s <code>and</code>/<code>or</code>, and no strict &lt; or &gt;.</p>
+</article>
+<article class="card" data-search="build &amp; solve constraints &amp; solving x = cp.variable(3)
+constraints = [g @ x &lt;= h]
+prob = cp.problem(cp.minimize(cp.sum_squares(a @ x - b)), constraints)
+
+prob.solve()                                    # cvxpy picks a solver
+prob.solve(solver=cp.osqp, warm_start=true)     # qp: fast, warm-startable
+prob.solve(solver=cp.clarabel)                  # qp / socp / sdp
+prob.solve(verbose=true)                        # print solver log
+
+prob.status          # &quot;optimal&quot;, &quot;infeasible&quot;, ...
+prob.value           # optimal objective value
+x.value              # numpy array
+constraints[0].dual_value   # lagrange multipliers ">
+  <header><h3>Build &amp; solve</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">x</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">constraints</span> <span class="o">=</span> <span class="p">[</span><span class="n">G</span> <span class="o">@</span> <span class="n">x</span> <span class="o">&lt;=</span> <span class="n">h</span><span class="p">]</span>
+<span class="n">prob</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">A</span> <span class="o">@</span> <span class="n">x</span> <span class="o">-</span> <span class="n">b</span><span class="p">)),</span> <span class="n">constraints</span><span class="p">)</span>
+
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">()</span>                                    <span class="c1"># CVXPY picks a solver</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">OSQP</span><span class="p">,</span> <span class="n">warm_start</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>     <span class="c1"># QP: fast, warm-startable</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">CLARABEL</span><span class="p">)</span>                  <span class="c1"># QP / SOCP / SDP</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">verbose</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>                        <span class="c1"># print solver log</span>
+
+<span class="n">prob</span><span class="o">.</span><span class="n">status</span>          <span class="c1"># "optimal", "infeasible", ...</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">value</span>           <span class="c1"># optimal objective value</span>
+<span class="n">x</span><span class="o">.</span><span class="n">value</span>              <span class="c1"># numpy array</span>
+<span class="n">constraints</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">dual_value</span>   <span class="c1"># Lagrange multipliers</span></code></pre>
+</article>
+<article class="card" data-search="status &amp; failure handling constraints &amp; solving try:
+    prob.solve(solver=cp.osqp, warm_start=true)
+except cp.solvererror:
+    u_cmd = np.zeros(3)                        # solver crashed
+
+if prob.status in (cp.optimal, cp.optimal_inaccurate):
+    u_cmd = x.value
+elif prob.status in (cp.infeasible, cp.infeasible_inaccurate):
+    u_cmd = np.zeros(3)                        # safe fallback
+# also: cp.unbounded, cp.unbounded_inaccurate x.value is none when the status isn&#x27;t optimal. check the status before you use it.">
+  <header><h3>Status &amp; failure handling</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="k">try</span><span class="p">:</span>
+    <span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">OSQP</span><span class="p">,</span> <span class="n">warm_start</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">except</span> <span class="n">cp</span><span class="o">.</span><span class="n">SolverError</span><span class="p">:</span>
+    <span class="n">u_cmd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>                        <span class="c1"># solver crashed</span>
+
+<span class="k">if</span> <span class="n">prob</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">OPTIMAL</span><span class="p">,</span> <span class="n">cp</span><span class="o">.</span><span class="n">OPTIMAL_INACCURATE</span><span class="p">):</span>
+    <span class="n">u_cmd</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">value</span>
+<span class="k">elif</span> <span class="n">prob</span><span class="o">.</span><span class="n">status</span> <span class="ow">in</span> <span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">INFEASIBLE</span><span class="p">,</span> <span class="n">cp</span><span class="o">.</span><span class="n">INFEASIBLE_INACCURATE</span><span class="p">):</span>
+    <span class="n">u_cmd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>                        <span class="c1"># safe fallback</span>
+<span class="c1"># also: cp.UNBOUNDED, cp.UNBOUNDED_INACCURATE</span></code></pre><p class="note">x.value is None when the status isn&#x27;t optimal. Check the status before you use it.</p>
+</article>
+<article class="card" data-search="solver options constraints &amp; solving cp.installed_solvers()        # e.g. [&#x27;clarabel&#x27;, &#x27;osqp&#x27;, &#x27;scs&#x27;, ...]
+
+prob.solve(solver=cp.osqp, eps_abs=1e-6, eps_rel=1e-6, max_iter=20000,
+           warm_start=true, polish=true)
+prob.solve(solver=cp.scs, eps=1e-6, max_iters=10000)
+prob.solve(solver=cp.clarabel, max_iter=100)
+
+prob.solver_stats.solve_time, prob.solver_stats.num_iters
+prob.compilation_time ">
+  <header><h3>Solver options</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">cp</span><span class="o">.</span><span class="n">installed_solvers</span><span class="p">()</span>        <span class="c1"># e.g. ['CLARABEL', 'OSQP', 'SCS', ...]</span>
+
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">OSQP</span><span class="p">,</span> <span class="n">eps_abs</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">eps_rel</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">max_iter</span><span class="o">=</span><span class="mi">20000</span><span class="p">,</span>
+           <span class="n">warm_start</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">polish</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">SCS</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">,</span> <span class="n">max_iters</span><span class="o">=</span><span class="mi">10000</span><span class="p">)</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">CLARABEL</span><span class="p">,</span> <span class="n">max_iter</span><span class="o">=</span><span class="mi">100</span><span class="p">)</span>
+
+<span class="n">prob</span><span class="o">.</span><span class="n">solver_stats</span><span class="o">.</span><span class="n">solve_time</span><span class="p">,</span> <span class="n">prob</span><span class="o">.</span><span class="n">solver_stats</span><span class="o">.</span><span class="n">num_iters</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">compilation_time</span></code></pre>
+</article>
+<article class="card" data-search="debugging checks constraints &amp; solving prob.is_dcp()             # convex by the rules?
+prob.is_dpp()             # parameters allow fast re-solve?
+prob.is_qp()              # can osqp take it?
+expr = cp.sum_squares(x)
+expr.curvature, expr.sign, expr.shape     # &#x27;convex&#x27;, &#x27;nonnegative&#x27;, ()
+print(prob)               # human-readable problem ">
+  <header><h3>Debugging checks</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">prob</span><span class="o">.</span><span class="n">is_dcp</span><span class="p">()</span>             <span class="c1"># convex by the rules?</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">is_dpp</span><span class="p">()</span>             <span class="c1"># parameters allow fast re-solve?</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">is_qp</span><span class="p">()</span>              <span class="c1"># can OSQP take it?</span>
+<span class="n">expr</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+<span class="n">expr</span><span class="o">.</span><span class="n">curvature</span><span class="p">,</span> <span class="n">expr</span><span class="o">.</span><span class="n">sign</span><span class="p">,</span> <span class="n">expr</span><span class="o">.</span><span class="n">shape</span>     <span class="c1"># 'CONVEX', 'NONNEGATIVE', ()</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">prob</span><span class="p">)</span>               <span class="c1"># human-readable problem</span></code></pre>
+</article>
+<article class="card" data-search="dpp rules (parameters) constraints &amp; solving x, p, lp = cp.variable(3), cp.parameter(3), cp.parameter((3, 3))
+wp = cp.parameter((3, 3), psd=true)
+
+cp.problem(cp.minimize(cp.sum_squares(lp @ x - p))).is_dpp()   # true  ✓
+cp.problem(cp.minimize(cp.quad_form(x, wp))).is_dpp()          # false ✗
+cp.problem(cp.minimize(cp.sum_squares(cp.multiply(p, p) @ x))).is_dpp()  # false ✗ param·param if you need a changing weight w, pass its cholesky factor l (w = lᵀl) as the parameter and write cp.sum_squares(l @ x).">
+  <header><h3>DPP rules (parameters)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">x</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">Lp</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
+<span class="n">Wp</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">),</span> <span class="n">PSD</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">Lp</span> <span class="o">@</span> <span class="n">x</span> <span class="o">-</span> <span class="n">p</span><span class="p">)))</span><span class="o">.</span><span class="n">is_dpp</span><span class="p">()</span>   <span class="c1"># True  ✓</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">quad_form</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">Wp</span><span class="p">)))</span><span class="o">.</span><span class="n">is_dpp</span><span class="p">()</span>          <span class="c1"># False ✗</span>
+<span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">multiply</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="o">@</span> <span class="n">x</span><span class="p">)))</span><span class="o">.</span><span class="n">is_dpp</span><span class="p">()</span>  <span class="c1"># False ✗ param·param</span></code></pre><p class="note">If you need a changing weight W, pass its Cholesky factor L (W = LᵀL) as the parameter and write cp.sum_squares(L @ x).</p>
+</article></div>
+</section><section class="sec" id="rc-ctrl" data-tab="recipes">
+  <h2><span class="pill pill-recipes">Recipes</span>Control laws (NumPy + MuJoCo)</h2>
+  <div class="grid"><article class="card" data-search="computed-torque pd (joint space) control laws (numpy + mujoco) m = np.zeros((model.nv, model.nv)); mujoco.mj_fullm(model, data, m)
+q, dq = data.qpos[:2], data.qvel[:2]
+q_des = np.array([0.5, -0.5]); kp, kd = 100.0, 20.0
+
+ddq = kp * (q_des - q) - kd * dq
+tau = m[:2, :2] @ ddq + data.qfrc_bias[:2]
+data.ctrl[:2] = tau ">
+  <header><h3>Computed-torque PD (joint space)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">));</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_fullM</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">M</span><span class="p">)</span>
+<span class="n">q</span><span class="p">,</span> <span class="n">dq</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">qpos</span><span class="p">[:</span><span class="mi">2</span><span class="p">],</span> <span class="n">data</span><span class="o">.</span><span class="n">qvel</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">q_des</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.5</span><span class="p">]);</span> <span class="n">kp</span><span class="p">,</span> <span class="n">kd</span> <span class="o">=</span> <span class="mf">100.0</span><span class="p">,</span> <span class="mf">20.0</span>
+
+<span class="n">ddq</span> <span class="o">=</span> <span class="n">kp</span> <span class="o">*</span> <span class="p">(</span><span class="n">q_des</span> <span class="o">-</span> <span class="n">q</span><span class="p">)</span> <span class="o">-</span> <span class="n">kd</span> <span class="o">*</span> <span class="n">dq</span>
+<span class="n">tau</span> <span class="o">=</span> <span class="n">M</span><span class="p">[:</span><span class="mi">2</span><span class="p">,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span> <span class="o">@</span> <span class="n">ddq</span> <span class="o">+</span> <span class="n">data</span><span class="o">.</span><span class="n">qfrc_bias</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">data</span><span class="o">.</span><span class="n">ctrl</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">=</span> <span class="n">tau</span></code></pre>
+</article>
+<article class="card" data-search="operational-space control (position) control laws (numpy + mujoco) m = np.zeros((model.nv, model.nv)); mujoco.mj_fullm(model, data, m)
+jacp = np.zeros((3, model.nv)); mujoco.mj_jacsite(model, data, jacp, none, sid)
+j = jacp[:, :2]; mq = m[:2, :2]                        # arm dofs only
+
+x, x_des = data.site_xpos[sid], np.array([0.5, 0.0, 0.8])
+xd = j @ data.qvel[:2]
+minv = np.linalg.inv(mq)
+lam = np.linalg.pinv(j @ minv @ j.t)                  # task-space inertia
+f = lam @ (100.0 * (x_des - x) - 20.0 * xd)
+tau = j.t @ f + data.qfrc_bias[:2] use pinv (or add damping) for λ. j m⁻¹ jᵀ is singular when the task has more dimensions than the arm has dofs, or near singular configurations.">
+  <header><h3>Operational-space control (position)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">M</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">));</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_fullM</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">M</span><span class="p">)</span>
+<span class="n">jacp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">));</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacSite</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>
+<span class="n">J</span> <span class="o">=</span> <span class="n">jacp</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">2</span><span class="p">];</span> <span class="n">Mq</span> <span class="o">=</span> <span class="n">M</span><span class="p">[:</span><span class="mi">2</span><span class="p">,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span>                        <span class="c1"># arm DOFs only</span>
+
+<span class="n">x</span><span class="p">,</span> <span class="n">x_des</span> <span class="o">=</span> <span class="n">data</span><span class="o">.</span><span class="n">site_xpos</span><span class="p">[</span><span class="n">sid</span><span class="p">],</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">])</span>
+<span class="n">xd</span> <span class="o">=</span> <span class="n">J</span> <span class="o">@</span> <span class="n">data</span><span class="o">.</span><span class="n">qvel</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">Minv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">inv</span><span class="p">(</span><span class="n">Mq</span><span class="p">)</span>
+<span class="n">Lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">pinv</span><span class="p">(</span><span class="n">J</span> <span class="o">@</span> <span class="n">Minv</span> <span class="o">@</span> <span class="n">J</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>                  <span class="c1"># task-space inertia</span>
+<span class="n">F</span> <span class="o">=</span> <span class="n">Lam</span> <span class="o">@</span> <span class="p">(</span><span class="mf">100.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">x_des</span> <span class="o">-</span> <span class="n">x</span><span class="p">)</span> <span class="o">-</span> <span class="mf">20.0</span> <span class="o">*</span> <span class="n">xd</span><span class="p">)</span>
+<span class="n">tau</span> <span class="o">=</span> <span class="n">J</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">F</span> <span class="o">+</span> <span class="n">data</span><span class="o">.</span><span class="n">qfrc_bias</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span></code></pre><p class="note">Use pinv (or add damping) for Λ. J M⁻¹ Jᵀ is singular when the task has more dimensions than the arm has DOFs, or near singular configurations.</p>
+</article>
+<article class="card" data-search="damped least-squares ik step control laws (numpy + mujoco) jacp = np.zeros((3, model.nv)); mujoco.mj_jacsite(model, data, jacp, none, sid)
+j = jacp[:, :2]
+err = np.array([0.5, 0.0, 0.8]) - data.site_xpos[sid]
+lam = 1e-2
+dq = j.t @ np.linalg.solve(j @ j.t + lam * np.eye(3), err)
+data.qpos[:2] += 0.5 * dq                        # step size
+mujoco.mj_forward(model, data) ">
+  <header><h3>Damped least-squares IK step</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">jacp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">));</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacSite</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>
+<span class="n">J</span> <span class="o">=</span> <span class="n">jacp</span><span class="p">[:,</span> <span class="p">:</span><span class="mi">2</span><span class="p">]</span>
+<span class="n">err</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">])</span> <span class="o">-</span> <span class="n">data</span><span class="o">.</span><span class="n">site_xpos</span><span class="p">[</span><span class="n">sid</span><span class="p">]</span>
+<span class="n">lam</span> <span class="o">=</span> <span class="mf">1e-2</span>
+<span class="n">dq</span> <span class="o">=</span> <span class="n">J</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">J</span> <span class="o">@</span> <span class="n">J</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">lam</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">err</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qpos</span><span class="p">[:</span><span class="mi">2</span><span class="p">]</span> <span class="o">+=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">dq</span>                        <span class="c1"># step size</span>
+<span class="n">mujoco</span><span class="o">.</span><span class="n">mj_forward</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span></code></pre>
+</article></div>
+</section><section class="sec" id="rc-qp" data-tab="recipes">
+  <h2><span class="pill pill-recipes">Recipes</span>Optimization patterns (CVXPY)</h2>
+  <div class="grid"><article class="card" data-search="soft constraints with slack optimization patterns (cvxpy) x = cp.variable(3); eps = cp.variable(3, nonneg=true)
+rho = 1e3                                          # slack penalty
+prob = cp.problem(cp.minimize(cp.sum_squares(x - 2) + rho * cp.sum(eps)),
+                  [x &lt;= 1 + eps])                  # never infeasible
+prob.solve() an l1 slack penalty with a large enough ρ is exact: the slack stays at zero whenever the hard constraint can be met.">
+  <header><h3>Soft constraints with slack</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">x</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">);</span> <span class="n">eps</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="n">nonneg</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">rho</span> <span class="o">=</span> <span class="mf">1e3</span>                                          <span class="c1"># slack penalty</span>
+<span class="n">prob</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">x</span> <span class="o">-</span> <span class="mi">2</span><span class="p">)</span> <span class="o">+</span> <span class="n">rho</span> <span class="o">*</span> <span class="n">cp</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">eps</span><span class="p">)),</span>
+                  <span class="p">[</span><span class="n">x</span> <span class="o">&lt;=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">eps</span><span class="p">])</span>                  <span class="c1"># never infeasible</span>
+<span class="n">prob</span><span class="o">.</span><span class="n">solve</span><span class="p">()</span></code></pre><p class="note">An L1 slack penalty with a large enough ρ is exact: the slack stays at zero whenever the hard constraint can be met.</p>
+</article>
+<article class="card" data-search="linear mpc (parameterized) optimization patterns (cvxpy) nx, nu, n = 2, 1, 20
+ad = np.array([[1, 0.1], [0, 1]]); bd = np.array([[0.005], [0.1]])
+q, r = np.diag([10.0, 1.0]), np.array([[0.1]])
+
+x = cp.variable((nx, n + 1)); u = cp.variable((nu, n))
+x0 = cp.parameter(nx)
+cost, cons = 0, [x[:, 0] == x0]
+for k in range(n):
+    cost += cp.quad_form(x[:, k], q) + cp.quad_form(u[:, k], r)
+    cons += [x[:, k + 1] == ad @ x[:, k] + bd @ u[:, k],
+             cp.abs(u[:, k]) &lt;= 1.0]
+cost += cp.quad_form(x[:, n], q)
+mpc = cp.problem(cp.minimize(cost), cons)
+
+x0.value = np.array([1.0, 0.0])        # each control step:
+mpc.solve(solver=cp.osqp, warm_start=true)
+u_now = u[:, 0].value                  # apply first input only ">
+  <header><h3>Linear MPC (parameterized)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="n">nx</span><span class="p">,</span> <span class="n">nu</span><span class="p">,</span> <span class="n">N</span> <span class="o">=</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">20</span>
+<span class="n">Ad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mi">1</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">],</span> <span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">]]);</span> <span class="n">Bd</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.005</span><span class="p">],</span> <span class="p">[</span><span class="mf">0.1</span><span class="p">]])</span>
+<span class="n">Q</span><span class="p">,</span> <span class="n">R</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">([</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]),</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([[</span><span class="mf">0.1</span><span class="p">]])</span>
+
+<span class="n">X</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">((</span><span class="n">nx</span><span class="p">,</span> <span class="n">N</span> <span class="o">+</span> <span class="mi">1</span><span class="p">));</span> <span class="n">U</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">((</span><span class="n">nu</span><span class="p">,</span> <span class="n">N</span><span class="p">))</span>
+<span class="n">x0</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">nx</span><span class="p">)</span>
+<span class="n">cost</span><span class="p">,</span> <span class="n">cons</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="p">[</span><span class="n">X</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">x0</span><span class="p">]</span>
+<span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">N</span><span class="p">):</span>
+    <span class="n">cost</span> <span class="o">+=</span> <span class="n">cp</span><span class="o">.</span><span class="n">quad_form</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="n">k</span><span class="p">],</span> <span class="n">Q</span><span class="p">)</span> <span class="o">+</span> <span class="n">cp</span><span class="o">.</span><span class="n">quad_form</span><span class="p">(</span><span class="n">U</span><span class="p">[:,</span> <span class="n">k</span><span class="p">],</span> <span class="n">R</span><span class="p">)</span>
+    <span class="n">cons</span> <span class="o">+=</span> <span class="p">[</span><span class="n">X</span><span class="p">[:,</span> <span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">Ad</span> <span class="o">@</span> <span class="n">X</span><span class="p">[:,</span> <span class="n">k</span><span class="p">]</span> <span class="o">+</span> <span class="n">Bd</span> <span class="o">@</span> <span class="n">U</span><span class="p">[:,</span> <span class="n">k</span><span class="p">],</span>
+             <span class="n">cp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">U</span><span class="p">[:,</span> <span class="n">k</span><span class="p">])</span> <span class="o">&lt;=</span> <span class="mf">1.0</span><span class="p">]</span>
+<span class="n">cost</span> <span class="o">+=</span> <span class="n">cp</span><span class="o">.</span><span class="n">quad_form</span><span class="p">(</span><span class="n">X</span><span class="p">[:,</span> <span class="n">N</span><span class="p">],</span> <span class="n">Q</span><span class="p">)</span>
+<span class="n">mpc</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cost</span><span class="p">),</span> <span class="n">cons</span><span class="p">)</span>
+
+<span class="n">x0</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">])</span>        <span class="c1"># each control step:</span>
+<span class="n">mpc</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">OSQP</span><span class="p">,</span> <span class="n">warm_start</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">u_now</span> <span class="o">=</span> <span class="n">U</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">value</span>                  <span class="c1"># apply first input only</span></code></pre>
+</article>
+<article class="card" data-search="cbf safety filter (qp) optimization patterns (cvxpy) # system ẋ = f(x) + g(x) u,  safe set h(x) ≥ 0
+# constraint: lf_h + lg_h · u + alpha · h ≥ 0   (linear in u)
+nu = 2
+u = cp.variable(nu)
+u_nom = cp.parameter(nu); lg_h = cp.parameter(nu); rhs = cp.parameter()
+filt = cp.problem(cp.minimize(cp.sum_squares(u - u_nom)),
+                  [lg_h @ u &gt;= rhs, cp.abs(u) &lt;= 10])
+
+# each step: rhs = -(lf_h + alpha * h)
+u_nom.value = np.array([5.0, 0.0]); lg_h.value = np.array([-1.0, 0.0]); rhs.value = -2.0
+filt.solve(solver=cp.osqp, warm_start=true)
+u_safe = u.value                        # → [2, 0] ">
+  <header><h3>CBF safety filter (QP)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="c1"># system ẋ = f(x) + g(x) u,  safe set h(x) ≥ 0</span>
+<span class="c1"># constraint: Lf_h + Lg_h · u + alpha · h ≥ 0   (linear in u)</span>
+<span class="n">nu</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">u</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="n">nu</span><span class="p">)</span>
+<span class="n">u_nom</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">nu</span><span class="p">);</span> <span class="n">Lg_h</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="n">nu</span><span class="p">);</span> <span class="n">rhs</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">()</span>
+<span class="n">filt</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">u</span> <span class="o">-</span> <span class="n">u_nom</span><span class="p">)),</span>
+                  <span class="p">[</span><span class="n">Lg_h</span> <span class="o">@</span> <span class="n">u</span> <span class="o">&gt;=</span> <span class="n">rhs</span><span class="p">,</span> <span class="n">cp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">u</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mi">10</span><span class="p">])</span>
+
+<span class="c1"># each step: rhs = -(Lf_h + alpha * h)</span>
+<span class="n">u_nom</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">5.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]);</span> <span class="n">Lg_h</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">]);</span> <span class="n">rhs</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="o">-</span><span class="mf">2.0</span>
+<span class="n">filt</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">OSQP</span><span class="p">,</span> <span class="n">warm_start</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">u_safe</span> <span class="o">=</span> <span class="n">u</span><span class="o">.</span><span class="n">value</span>                        <span class="c1"># → [2, 0]</span></code></pre>
+</article>
+<article class="card" data-search="differential ik as a qp (mujoco + cvxpy) optimization patterns (cvxpy) import cvxpy as cp
+jacp = np.zeros((3, model.nv)); mujoco.mj_jacsite(model, data, jacp, none, sid)
+n = 2
+dq = cp.variable(n)
+j = cp.parameter((3, n)); v_des = cp.parameter(3)
+dq_max = 1.0
+ik = cp.problem(cp.minimize(cp.sum_squares(j @ dq - v_des) + 1e-3 * cp.sum_squares(dq)),
+                [cp.abs(dq) &lt;= dq_max])
+
+j.value = jacp[:, :n]
+v_des.value = 2.0 * (np.array([0.5, 0.0, 0.8]) - data.site_xpos[sid])
+ik.solve(solver=cp.osqp, warm_start=true)
+data.qpos[:n] += dq.value * model.opt.timestep ">
+  <header><h3>Differential IK as a QP (MuJoCo + CVXPY)</h3><button class="copy" title="Copy code">Copy</button></header>
+  <pre><code><span class="kn">import</span><span class="w"> </span><span class="nn">cvxpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">cp</span>
+<span class="n">jacp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="n">model</span><span class="o">.</span><span class="n">nv</span><span class="p">));</span> <span class="n">mujoco</span><span class="o">.</span><span class="n">mj_jacSite</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">jacp</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">sid</span><span class="p">)</span>
+<span class="n">n</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">dq</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Variable</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+<span class="n">J</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">((</span><span class="mi">3</span><span class="p">,</span> <span class="n">n</span><span class="p">));</span> <span class="n">v_des</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Parameter</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+<span class="n">dq_max</span> <span class="o">=</span> <span class="mf">1.0</span>
+<span class="n">ik</span> <span class="o">=</span> <span class="n">cp</span><span class="o">.</span><span class="n">Problem</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">Minimize</span><span class="p">(</span><span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">J</span> <span class="o">@</span> <span class="n">dq</span> <span class="o">-</span> <span class="n">v_des</span><span class="p">)</span> <span class="o">+</span> <span class="mf">1e-3</span> <span class="o">*</span> <span class="n">cp</span><span class="o">.</span><span class="n">sum_squares</span><span class="p">(</span><span class="n">dq</span><span class="p">)),</span>
+                <span class="p">[</span><span class="n">cp</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">dq</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">dq_max</span><span class="p">])</span>
+
+<span class="n">J</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="n">jacp</span><span class="p">[:,</span> <span class="p">:</span><span class="n">n</span><span class="p">]</span>
+<span class="n">v_des</span><span class="o">.</span><span class="n">value</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.8</span><span class="p">])</span> <span class="o">-</span> <span class="n">data</span><span class="o">.</span><span class="n">site_xpos</span><span class="p">[</span><span class="n">sid</span><span class="p">])</span>
+<span class="n">ik</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">solver</span><span class="o">=</span><span class="n">cp</span><span class="o">.</span><span class="n">OSQP</span><span class="p">,</span> <span class="n">warm_start</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">data</span><span class="o">.</span><span class="n">qpos</span><span class="p">[:</span><span class="n">n</span><span class="p">]</span> <span class="o">+=</span> <span class="n">dq</span><span class="o">.</span><span class="n">value</span> <span class="o">*</span> <span class="n">model</span><span class="o">.</span><span class="n">opt</span><span class="o">.</span><span class="n">timestep</span></code></pre>
+</article></div>
 </section>
-
-<section id="mujoco">
-  <div class="wrap">
-    <h2><span class="num">01</span>MuJoCo controller skeleton</h2>
-    <p class="sub">Every step of <code>run()</code> goes through the same four stages and stays paced to <code>model.opt.timestep</code>.</p>
-
-    <div class="loop">
-      <div class="step"><span class="l">A · SENSE</span><b>get_state_and_dynamics()</b><small>q, dq, M, bias,<br>ee_pos, jacp, jacr</small></div>
-      <div class="step"><span class="l">B · COMPUTE</span><b>compute_control(...)</b><small>your controller<br>→ u ∈ ℝ<sup>nu</sup></small></div>
-      <div class="step"><span class="l">C · ACTUATE</span><b>data.ctrl = u</b><small>mj_step()<br>viewer.sync()</small></div>
-      <div class="step"><span class="l">D · PACE</span><b>sleep(dt)</b><small>real-time<br>playback</small></div>
-    </div>
-    <p class="loopnote">↺ repeats until the viewer closes or <code>duration</code> elapses</p>
-
-    <h3>State and dynamics returned each step</h3>
-    <table>
-      <thead><tr><th>Symbol</th><th>Shape</th><th>Meaning</th></tr></thead>
-      <tbody>
-        <tr><td><code>q</code></td><td><code>(nq,)</code></td><td>Joint positions</td></tr>
-        <tr><td><code>dq</code></td><td><code>(nv,)</code></td><td>Joint velocities</td></tr>
-        <tr><td><code>M</code></td><td><code>(nv, nv)</code></td><td>Joint-space mass matrix M(q)</td></tr>
-        <tr><td><code>bias</code></td><td><code>(nv,)</code></td><td>Coriolis, centrifugal and gravity terms, C(q,q̇)q̇ + g(q)</td></tr>
-        <tr><td><code>ee_pos</code></td><td><code>(3,)</code></td><td>World position of the chosen site</td></tr>
-        <tr><td><code>jacp</code>, <code>jacr</code></td><td><code>(3, nv)</code></td><td>Translational and rotational site Jacobians</td></tr>
-      </tbody>
-    </table>
-
-    <h3>Quick start</h3>
-    <div class="code"><div class="bar"><span>python</span><button data-copy>Copy</button></div>
-<pre><span class="k">import</span> numpy <span class="k">as</span> np
-<span class="k">from</span> mujoco_skeleton <span class="k">import</span> MuJoCoControllerSkeleton
-
-sim = MuJoCoControllerSkeleton(<span class="s">"path/to/model.xml"</span>, site_name=<span class="s">"attachment_site"</span>)
-sim.<span class="f">reset</span>(q_init=np.<span class="f">zeros</span>(<span class="n">7</span>))
-sim.<span class="f">run</span>(duration=<span class="n">5.0</span>)   <span class="c"># default stub = gravity/Coriolis compensation</span></pre></div>
-
-    <h3>Write your own controller</h3>
-    <p>Subclass the skeleton and override <code>compute_control</code>. This example is a computed-torque PD controller in joint space:</p>
-    <div class="code"><div class="bar"><span>python</span><button data-copy>Copy</button></div>
-<pre><span class="k">class</span> <span class="f">PDController</span>(MuJoCoControllerSkeleton):
-    <span class="k">def</span> <span class="f">__init__</span>(self, xml_path, site_name, q_des, kp=<span class="n">100.0</span>, kd=<span class="n">20.0</span>):
-        <span class="f">super</span>().<span class="f">__init__</span>(xml_path, site_name)
-        self.q_des, self.kp, self.kd = q_des, kp, kd
-
-    <span class="k">def</span> <span class="f">compute_control</span>(self, q, dq, M, bias, ee_pos, jacp, jacr):
-        n = self.nu
-        ddq_des = self.kp * (self.q_des - q[:n]) - self.kd * dq[:n]
-        <span class="k">return</span> M[:n, :n] @ ddq_des + bias[:n]   <span class="c"># τ = M q̈_des + C q̇ + g</span></pre></div>
-    <p style="color:var(--muted);font-size:14px">The <code>[:nu]</code> slicing assumes the first <code>nu</code> DOFs are driven by <code>&lt;motor&gt;</code> actuators with unit gear. If your model is different, map torques through your actuator layout.</p>
-  </div>
-</section>
-
-<section id="qp">
-  <div class="wrap">
-    <h2><span class="num">02</span>CVXPY QP skeleton</h2>
-    <p class="sub">Finds the control input closest to a reference command that satisfies linear constraints and box limits.</p>
-
-    <div class="math">
-      <div class="row"><span class="lbl">minimize</span><span>‖ <i>u</i> − <i>u</i><sub>ref</sub> ‖<sub>2</sub><sup>2</sup></span></div>
-      <div class="row"><span class="lbl">subject to</span><span><i>A</i> <i>u</i> ≥ <i>b</i></span></div>
-      <div class="row"><span class="lbl"></span><span><i>u</i><sub>min</sub> ≤ <i>u</i> ≤ <i>u</i><sub>max</sub></span></div>
-    </div>
-
-    <div class="grid2">
-      <div>
-        <h3 style="margin-top:0">Why it's fast</h3>
-        <ul class="dot">
-          <li><b>Parameters, not rebuilds.</b> <code>u_ref</code>, <code>A</code> and <code>b</code> are <code>cp.Parameter</code>s, so CVXPY caches the canonicalization after the first solve.</li>
-          <li><b>Warm-started OSQP.</b> Consecutive control steps reuse the previous solution.</li>
-          <li><b>Fallback for infeasible problems.</b> A non-optimal status returns a fallback command. There is a <code>TODO</code> to replace it with one that is safe for your system.</li>
-        </ul>
-      </div>
-      <div>
-        <h3 style="margin-top:0">Run the example</h3>
-        <div class="code" style="margin-top:0"><div class="bar"><span>shell</span><button data-copy>Copy</button></div>
-<pre>python cvxpy_skeleton.py
-<span class="c"># Optimal u: [2. 5.]</span></pre></div>
-        <p style="color:var(--muted);font-size:15px">With <code>u_ref = [5, 5]</code> and the constraint <code>u[0] ≤ 2</code>, the solver clips only the first component.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section id="filter">
-  <div class="wrap">
-    <h2><span class="num">03</span>Together: a QP safety filter</h2>
-    <p class="sub">Put the QP between a nominal controller and the actuators. It changes the command only when that command would break a constraint.</p>
-    <div class="code"><div class="bar"><span>python</span><button data-copy>Copy</button></div>
-<pre><span class="k">from</span> cvxpy_skeleton <span class="k">import</span> CVXPYControllerSkeleton
-
-<span class="k">class</span> <span class="f">SafePDController</span>(PDController):
-    <span class="k">def</span> <span class="f">__init__</span>(self, *args, tau_max=<span class="n">20.0</span>, **kwargs):
-        <span class="f">super</span>().<span class="f">__init__</span>(*args, **kwargs)
-        lim = np.<span class="f">full</span>(self.nu, tau_max)
-        self.qp = CVXPYControllerSkeleton(n_u=self.nu, n_ineq=<span class="n">1</span>, u_min=-lim, u_max=lim)
-
-    <span class="k">def</span> <span class="f">compute_control</span>(self, q, dq, M, bias, ee_pos, jacp, jacr):
-        tau_ref = <span class="f">super</span>().<span class="f">compute_control</span>(q, dq, M, bias, ee_pos, jacp, jacr)
-        <span class="c"># placeholder row 0·u ≥ −1 (always satisfied) — replace with a CBF constraint</span>
-        A = np.<span class="f">zeros</span>((<span class="n">1</span>, self.nu)); b = np.<span class="f">array</span>([<span class="n">-1.0</span>])
-        <span class="k">return</span> self.qp.<span class="f">solve</span>(tau_ref, A, b)</pre></div>
-    <p>For a <b>control barrier function</b> filter, write ḣ(x,u) + α·h(x) ≥ 0 so that it is linear in <i>u</i>. That gives you a row of <code>A</code> and an entry of <code>b</code>, which you rebuild each step from the state, <code>M</code>, <code>bias</code> and the Jacobians.</p>
-  </div>
-</section>
-
-<section id="install">
-  <div class="wrap">
-    <h2>Installation</h2>
-    <div class="code"><div class="bar"><span>shell</span><button data-copy>Copy</button></div>
-<pre>git clone https://github.com/raj-abhishek-barad/robotics-control-primitives.git
-cd robotics-control-primitives
-pip install numpy cvxpy <span class="s">"mujoco&gt;=3.0,&lt;3.10"</span></pre></div>
-    <div class="callout">
-      <strong>MuJoCo ≥ 3.10:</strong> <code>MjData.qM</code> was removed and the <code>mj_fullM</code> signature changed. If you're on a newer version, including 4.x, change the mass-matrix line in <code>get_state_and_dynamics()</code> to
-      <code>mujoco.mj_fullM(self.model, self.data, self.M)</code>.
-    </div>
-    <p style="color:var(--muted);font-size:15px">Need a robot model? <a href="https://github.com/google-deepmind/mujoco_menagerie">MuJoCo Menagerie</a> has ready-to-use MJCF models, including the Franka Emika Panda.</p>
-  </div>
-</section>
-
-<section>
-  <div class="wrap grid2">
-    <div>
-      <h2>Design principles</h2>
-      <ul class="dot">
-        <li><b>No allocations or string lookups in the hot loop.</b> IDs and buffers are created in <code>__init__</code>.</li>
-        <li><b>Compile once, solve many times.</b> Only the parameter values change between solves.</li>
-        <li><b>One extension point per file.</b> Override <code>compute_control</code>, or edit the objective and constraints.</li>
-        <li><b>Copies at the boundary.</b> Controller code can't accidentally change the simulator's buffers.</li>
-      </ul>
-    </div>
-    <div>
-      <h2>Roadmap</h2>
-      <ul class="check">
-        <li>Operational-space control (OSC) example</li>
-        <li>CBF safety filter (joint limits, obstacles)</li>
-        <li>Linear MPC skeleton (horizon QP)</li>
-        <li><code>requirements.txt</code> and a sample MJCF model</li>
-      </ul>
-    </div>
-  </div>
-</section>
+  <p class="empty hidden" id="empty">No snippets match.</p>
+</main>
+</div>
 
 <footer>
-  <div class="wrap">
-    <span>Robotics Control Primitives · by <a href="https://github.com/raj-abhishek-barad">raj-abhishek-barad</a></span>
-    <span>Contributions welcome on <a href="https://github.com/raj-abhishek-barad/robotics-control-primitives">GitHub</a></span>
-  </div>
+  Templates for these snippets: <a href="https://github.com/raj-abhishek-barad/robotics-control-primitives/blob/main/mujoco_skeleton.py">mujoco_skeleton.py</a> (real-time control loop) and
+  <a href="https://github.com/raj-abhishek-barad/robotics-control-primitives/blob/main/cvxpy_skeleton.py">cvxpy_skeleton.py</a> (parameterized QP).
+  Official docs: <a href="https://mujoco.readthedocs.io/en/stable/APIreference/index.html">MuJoCo API</a> ·
+  <a href="https://www.cvxpy.org/api_reference/cvxpy.html">CVXPY API</a> ·
+  <a href="https://www.cvxpy.org/tutorial/functions/index.html">CVXPY atoms</a>
 </footer>
 
 <script>
-  document.querySelectorAll('[data-copy]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var text = btn.closest('.code').querySelector('pre').innerText;
-      var done = function () { btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = 'Copy'; }, 1400); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(done, function () {});
-      } else {
-        var ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta);
-        ta.select(); try { document.execCommand('copy'); done(); } catch (e) {} ta.remove();
-      }
+(function () {
+  var tab = "all", q = document.getElementById("q");
+  var secs = [].slice.call(document.querySelectorAll(".sec"));
+  var groups = [].slice.call(document.querySelectorAll(".toc-group"));
+  function apply() {
+    var terms = q.value.toLowerCase().trim().split(/\s+/).filter(Boolean), any = false;
+    secs.forEach(function (s) {
+      var tabOk = tab === "all" || s.dataset.tab === tab, shown = 0;
+      s.querySelectorAll(".card").forEach(function (c) {
+        var ok = tabOk && terms.every(function (t) { return c.dataset.search.indexOf(t) !== -1; });
+        c.classList.toggle("hidden", !ok); if (ok) shown++;
+      });
+      s.classList.toggle("hidden", shown === 0); if (shown) any = true;
+    });
+    groups.forEach(function (g) { g.classList.toggle("hidden", !(tab === "all" || g.dataset.tab === tab)); });
+    document.getElementById("empty").classList.toggle("hidden", any);
+  }
+  document.querySelectorAll(".tabs button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".tabs button").forEach(function (x) { x.classList.remove("on"); });
+      b.classList.add("on"); tab = b.dataset.tab; apply(); window.scrollTo({top: 0});
     });
   });
+  q.addEventListener("input", apply);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "/" && document.activeElement !== q) { e.preventDefault(); q.focus(); }
+    if (e.key === "Escape" && document.activeElement === q) { q.value = ""; apply(); q.blur(); }
+  });
+  document.querySelectorAll(".copy").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var text = btn.closest(".card").querySelector("pre").innerText;
+      var done = function () { btn.textContent = "Copied"; btn.classList.add("ok");
+        setTimeout(function () { btn.textContent = "Copy"; btn.classList.remove("ok"); }, 1300); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+      else fallback();
+      function fallback() { var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t);
+        t.select(); try { document.execCommand("copy"); done(); } catch (e) {} t.remove(); }
+    });
+  });
+})();
 </script>
 </body>
 </html>
