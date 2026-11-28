@@ -11,6 +11,10 @@ This repository has two small skeleton classes. Each one handles the boilerplate
 
 You can use them on their own or together. A common pattern is to compute a nominal command in the MuJoCo loop and pass it through the QP as a safety filter (torque limits, control barrier functions, contact constraints, and so on).
 
+### 📄 Syntax cheat sheet
+
+[`index.html`](index.html) is a searchable quick reference for the **MuJoCo Python bindings** and **CVXPY**: loading models, IDs, stepping, Jacobians, M(q), contacts, variables, parameters, atoms, constraints, solver options, DPP rules. It also has control recipes (computed torque, OSC, IK, MPC and a CBF filter). Open it in a browser or turn on GitHub Pages for the repo. Press `/` to search and click **Copy** to grab a snippet.
+
 ---
 
 ## Installation
